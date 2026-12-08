@@ -1,0 +1,710 @@
+using System.Media;
+using System.Reflection;
+using CalcTape.Core;
+using Microsoft.Win32;
+
+namespace CalcTape.App;
+
+public sealed class MainForm : Form
+{
+    private static readonly string AppVersion =
+        Assembly.GetExecutingAssembly().GetName().Version?.ToString(3) ?? "0.0.0";
+
+    private readonly CalcTapeEngine _engine = new();
+    private readonly AppSettings _settings;
+
+    private Palette _palette = Palette.Light;
+    private float _scale = 1f;
+
+    private ListView _tape = new();
+    private TextBox _display = new();
+    private Label _expressionLabel = new();
+    private ToolStripStatusLabel _statusLabel = new();
+    private ToolStripStatusLabel _grandTotalLabel = new();
+    private Font _memoFont = new("Segoe UI", 9F, FontStyle.Italic);
+
+    public MainForm(AppSettings? settings = null)
+    {
+        _settings = settings ?? AppSettings.Load();
+
+        StartPosition = FormStartPosition.CenterScreen;
+        KeyPreview = true;
+        Font = new Font("Segoe UI", 9F);
+
+        BuildUi();
+    }
+
+    public AppSettings Settings => _settings;
+
+    /// <summary>Recreates the UI from the current settings (theme, tape placement, size).</summary>
+    public void ApplySettings() => BuildUi();
+
+    private void BuildUi()
+    {
+        SuspendLayout();
+
+        foreach (Control control in Controls.Cast<Control>().ToArray())
+        {
+            Controls.Remove(control);
+            control.Dispose();
+        }
+
+        _palette = ResolvePalette();
+        _scale = _settings.Size switch
+        {
+            UiSize.Small => 0.9f,
+            UiSize.Medium => 1f,
+            _ => 1.15f
+        };
+
+        Size windowSize = _settings.Size switch
+        {
+            UiSize.Small => new Size(820, 560),
+            UiSize.Medium => new Size(940, 640),
+            _ => new Size(1120, 760)
+        };
+
+        Text = $"MyCalcTape {AppVersion}";
+        BackColor = _palette.Form;
+        ForeColor = _palette.Text;
+        ClientSize = windowSize;
+        MinimumSize = new Size((int)(windowSize.Width * 0.85), (int)(windowSize.Height * 0.85));
+        TopMost = _settings.AlwaysVisible;
+        _memoFont = new Font("Segoe UI", 9F * _scale, FontStyle.Italic);
+
+        Controls.Add(BuildBody());
+        Controls.Add(BuildStatusBar());
+        var menu = BuildMenu();
+        Controls.Add(menu);
+        MainMenuStrip = menu;
+
+        ResumeLayout();
+        RefreshUi();
+    }
+
+    private Control BuildBody()
+    {
+        bool tapeOnTop = _settings.Tape == TapePlacement.Top;
+
+        var root = new TableLayoutPanel
+        {
+            Name = "RootLayout",
+            Dock = DockStyle.Fill,
+            BackColor = _palette.Surface,
+            Padding = new Padding(8),
+            ColumnCount = tapeOnTop ? 1 : 2,
+            RowCount = tapeOnTop ? 2 : 1
+        };
+
+        if (tapeOnTop)
+        {
+            root.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 100f));
+            root.RowStyles.Add(new RowStyle(SizeType.Percent, 52f));
+            root.RowStyles.Add(new RowStyle(SizeType.Percent, 48f));
+            root.Controls.Add(BuildTapePanel(top: true), 0, 0);
+            root.Controls.Add(BuildKeypadPanel(), 0, 1);
+        }
+        else
+        {
+            root.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 58f));
+            root.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 42f));
+            root.RowStyles.Add(new RowStyle(SizeType.Percent, 100f));
+            root.Controls.Add(BuildTapePanel(top: false), 0, 0);
+            root.Controls.Add(BuildKeypadPanel(), 1, 0);
+        }
+
+        return root;
+    }
+
+    private Control BuildTapePanel(bool top)
+    {
+        var panel = new GroupBox
+        {
+            Text = "Tape",
+            Dock = DockStyle.Fill,
+            Padding = new Padding(8),
+            Margin = top ? new Padding(0, 0, 0, 8) : new Padding(0, 0, 8, 0),
+            BackColor = _palette.Surface,
+            ForeColor = _palette.Text
+        };
+
+        _tape = new ListView
+        {
+            Name = "TapeList",
+            Dock = DockStyle.Fill,
+            View = View.Details,
+            FullRowSelect = true,
+            GridLines = false,
+            HeaderStyle = ColumnHeaderStyle.Nonclickable,
+            MultiSelect = false,
+            HideSelection = false,
+            BackColor = _palette.Tape,
+            ForeColor = _palette.Text,
+            Font = new Font("Consolas", 10F * _scale)
+        };
+        _tape.Columns.Add("Expression", 300);
+        _tape.Columns.Add("Result", 120, HorizontalAlignment.Right);
+        _tape.Resize += (_, _) =>
+        {
+            _tape.Columns[0].Width = Math.Max(120, _tape.ClientSize.Width - _tape.Columns[1].Width - 4);
+        };
+
+        panel.Controls.Add(_tape);
+        return panel;
+    }
+
+    private Control BuildKeypadPanel()
+    {
+        var panel = new TableLayoutPanel
+        {
+            Dock = DockStyle.Fill,
+            ColumnCount = 1,
+            RowCount = 2,
+            Margin = new Padding(0),
+            BackColor = _palette.Surface
+        };
+        panel.RowStyles.Add(new RowStyle(SizeType.Absolute, 108f * _scale));
+        panel.RowStyles.Add(new RowStyle(SizeType.Percent, 100f));
+        panel.Controls.Add(BuildDisplayPanel(), 0, 0);
+        panel.Controls.Add(BuildButtons(), 0, 1);
+        return panel;
+    }
+
+    private Control BuildDisplayPanel()
+    {
+        var panel = new Panel
+        {
+            Dock = DockStyle.Fill,
+            BackColor = _palette.Surface,
+            Padding = new Padding(0, 0, 0, 8)
+        };
+
+        _expressionLabel = new Label
+        {
+            Name = "ExpressionLabel",
+            Dock = DockStyle.Top,
+            Height = (int)(26 * _scale),
+            TextAlign = ContentAlignment.MiddleRight,
+            ForeColor = _palette.Muted,
+            BackColor = _palette.Surface,
+            Font = new Font("Consolas", 10F * _scale)
+        };
+
+        _display = new TextBox
+        {
+            Name = "Display",
+            Dock = DockStyle.Fill,
+            ReadOnly = true,
+            TabStop = false,
+            TextAlign = HorizontalAlignment.Right,
+            Font = new Font("Consolas", 26F * _scale, FontStyle.Bold),
+            ForeColor = _palette.DisplayText,
+            BackColor = _palette.DisplayBg,
+            BorderStyle = BorderStyle.FixedSingle
+        };
+
+        panel.Controls.Add(_display);
+        panel.Controls.Add(_expressionLabel);
+        return panel;
+    }
+
+    private Control BuildButtons()
+    {
+        var grid = new TableLayoutPanel
+        {
+            Dock = DockStyle.Fill,
+            ColumnCount = 4,
+            RowCount = 7,
+            BackColor = _palette.Surface
+        };
+        for (int i = 0; i < 4; i++)
+            grid.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 25f));
+        for (int i = 0; i < 7; i++)
+            grid.RowStyles.Add(new RowStyle(SizeType.Percent, 100f / 7));
+
+        (string Text, string Tag, bool Accent, int Row, int Column, int Span)[] buttons =
+        {
+            ("\u2190", "back", false, 0, 0, 1), ("CE", "ce", false, 0, 1, 1), ("C", "clear", false, 0, 2, 1), ("%", "percent", false, 0, 3, 1),
+            ("(", "open", false, 1, 0, 1), (")", "close", false, 1, 1, 1), ("\u00f7", "div", true, 1, 2, 1), ("\u00d7", "mul", true, 1, 3, 1),
+            ("7", "7", false, 2, 0, 1), ("8", "8", false, 2, 1, 1), ("9", "9", false, 2, 2, 1), ("\u2212", "sub", true, 2, 3, 1),
+            ("4", "4", false, 3, 0, 1), ("5", "5", false, 3, 1, 1), ("6", "6", false, 3, 2, 1), ("+", "add", true, 3, 3, 1),
+            ("1", "1", false, 4, 0, 1), ("2", "2", false, 4, 1, 1), ("3", "3", false, 4, 2, 1), ("=", "equals", true, 4, 3, 1),
+            ("0", "0", false, 5, 0, 1), (".", ".", false, 5, 1, 1), ("\u00b1", "sign", false, 5, 2, 1), ("GT", "gt", false, 5, 3, 1),
+            ("Memo", "memo", false, 6, 0, 2), ("Subtotal", "subtotal", false, 6, 2, 2)
+        };
+
+        foreach (var (text, tag, accent, row, column, span) in buttons)
+        {
+            var button = new Button
+            {
+                Text = text,
+                Tag = tag,
+                Name = "Key_" + tag,
+                Dock = DockStyle.Fill,
+                Margin = new Padding(3),
+                FlatStyle = FlatStyle.Flat,
+                Font = new Font("Segoe UI", 12F * _scale, FontStyle.Bold),
+                BackColor = accent ? _palette.Accent : _palette.Button,
+                ForeColor = accent ? _palette.AccentText : _palette.ButtonText,
+                Cursor = Cursors.Hand
+            };
+            button.FlatAppearance.BorderColor = _palette.Border;
+            button.Click += KeypadClick;
+            grid.Controls.Add(button, column, row);
+            if (span > 1)
+                grid.SetColumnSpan(button, span);
+        }
+
+        return grid;
+    }
+
+    private Control BuildStatusBar()
+    {
+        var strip = new StatusStrip
+        {
+            SizingGrip = false,
+            BackColor = _palette.MenuBg,
+            ForeColor = _palette.Text,
+            RenderMode = ToolStripRenderMode.System
+        };
+
+        _statusLabel = new ToolStripStatusLabel
+        {
+            Name = "StatusLabel",
+            Spring = true,
+            TextAlign = ContentAlignment.MiddleLeft,
+            ForeColor = _palette.Text
+        };
+
+        _grandTotalLabel = new ToolStripStatusLabel
+        {
+            Name = "GrandTotalLabel",
+            TextAlign = ContentAlignment.MiddleRight,
+            ForeColor = _palette.Text
+        };
+
+        strip.Items.Add(_statusLabel);
+        strip.Items.Add(_grandTotalLabel);
+        return strip;
+    }
+
+    private MenuStrip BuildMenu()
+    {
+        var menu = new MenuStrip
+        {
+            BackColor = _palette.MenuBg,
+            ForeColor = _palette.Text,
+            Renderer = new ToolStripProfessionalRenderer(new PaletteColorTable(_palette))
+        };
+
+        var file = new ToolStripMenuItem("&File");
+        file.DropDownItems.Add(new ToolStripMenuItem("&Save tape...", null, (_, _) => SaveTape()) { ShortcutKeys = Keys.Control | Keys.S });
+        file.DropDownItems.Add(new ToolStripMenuItem("&Copy tape", null, (_, _) => CopyTape()) { ShortcutKeys = Keys.Control | Keys.C });
+        file.DropDownItems.Add(new ToolStripSeparator());
+        file.DropDownItems.Add(new ToolStripMenuItem("E&xit", null, (_, _) => Close()));
+
+        var edit = new ToolStripMenuItem("&Edit");
+        edit.DropDownItems.Add(new ToolStripMenuItem("&Clear tape", null, (_, _) => DoClearAll()) { ShortcutKeys = Keys.Control | Keys.Delete });
+        edit.DropDownItems.Add(new ToolStripMenuItem("Add &memo...", null, (_, _) => AddMemoDialog()) { ShortcutKeys = Keys.Control | Keys.M });
+        edit.DropDownItems.Add(new ToolStripSeparator());
+        edit.DropDownItems.Add(new ToolStripMenuItem("&Settings...", null, (_, _) => ShowSettings())
+        {
+            ShortcutKeys = Keys.Control | Keys.Oemcomma
+        });
+
+        var help = new ToolStripMenuItem("&Help");
+        help.DropDownItems.Add(new ToolStripMenuItem("&About", null, (_, _) => ShowAbout()));
+
+        menu.Items.Add(file);
+        menu.Items.Add(edit);
+        menu.Items.Add(help);
+
+        if (IsDark)
+            ApplyMenuColors(menu);
+        else
+            menu.Renderer = new ToolStripProfessionalRenderer();
+
+        return menu;
+    }
+
+    private void ApplyMenuColors(ToolStrip strip)
+    {
+        strip.BackColor = _palette.MenuBg;
+        strip.ForeColor = _palette.Text;
+
+        foreach (ToolStripItem item in strip.Items)
+        {
+            item.BackColor = _palette.MenuBg;
+            item.ForeColor = _palette.Text;
+
+            if (item is ToolStripMenuItem menuItem)
+            {
+                foreach (ToolStripItem child in menuItem.DropDownItems)
+                {
+                    child.BackColor = _palette.MenuBg;
+                    child.ForeColor = _palette.Text;
+                }
+            }
+        }
+    }
+
+    private bool IsDark => _palette.IsDark;
+
+    private Palette ResolvePalette()
+    {
+        bool dark = _settings.Theme switch
+        {
+            AppTheme.Dark => true,
+            AppTheme.Light => false,
+            _ => !SystemUsesLightTheme()
+        };
+
+        return dark ? Palette.Dark : Palette.Light;
+    }
+
+    private static bool SystemUsesLightTheme()
+    {
+        try
+        {
+            object? value = Registry.GetValue(
+                @"HKEY_CURRENT_USER\Software\Microsoft\Windows\CurrentVersion\Themes\Personalize",
+                "AppsUseLightTheme",
+                1);
+
+            return value is not int theme || theme != 0;
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or System.Security.SecurityException)
+        {
+            return true;
+        }
+    }
+
+    private void KeypadClick(object? sender, EventArgs e)
+    {
+        if (sender is Button { Tag: string tag })
+            Execute(tag);
+    }
+
+    /// <summary>Single entry point for keypad buttons and keyboard input.</summary>
+    private void Execute(string tag)
+    {
+        try
+        {
+            switch (tag)
+            {
+                case "back": _engine.Backspace(); break;
+                case "ce": _engine.ClearEntry(); break;
+                case "clear": DoClearAll(); return;
+                case "percent": _engine.PressPercent(); break;
+                case "equals": _engine.PressEquals(); break;
+                case "add": _engine.PressOperator(TapeOperation.Add); break;
+                case "sub": _engine.PressOperator(TapeOperation.Subtract); break;
+                case "mul": _engine.PressOperator(TapeOperation.Multiply); break;
+                case "div": _engine.PressOperator(TapeOperation.Divide); break;
+                case "sign": _engine.ToggleSign(); break;
+                case "open": _engine.OpenParenthesis(); break;
+                case "close": _engine.CloseParenthesis(); break;
+                case "memo": AddMemoDialog(); return;
+                case "subtotal": _engine.PressSubtotal(); break;
+                case "gt": _engine.AddGrandTotal(); break;
+                case ".": _engine.InputDecimalSeparator(); break;
+                default:
+                    if (tag.Length == 1 && char.IsDigit(tag[0]))
+                        _engine.InputDigit(tag[0]);
+                    else
+                        return;
+                    break;
+            }
+        }
+        catch (DivideByZeroException)
+        {
+            SetStatus("Cannot divide by zero");
+            SystemSounds.Beep.Play();
+            return;
+        }
+        catch (OverflowException)
+        {
+            SetStatus("Number too large");
+            SystemSounds.Beep.Play();
+            return;
+        }
+
+        RefreshUi();
+    }
+
+    private void ShowSettings()
+    {
+        using var dialog = new SettingsForm(_settings, ApplySettings);
+        dialog.ShowDialog(this);
+        ApplySettings();
+    }
+
+    private void DoClearAll()
+    {
+        _engine.ClearAll();
+        RefreshUi();
+        SetStatus("Tape cleared");
+    }
+
+    private void AddMemoDialog()
+    {
+        string? text = PromptForText("Add memo", "Memo:");
+        if (string.IsNullOrWhiteSpace(text))
+            return;
+
+        _engine.AddMemo(text);
+        RefreshUi();
+    }
+
+    private void SaveTape()
+    {
+        using var dialog = new SaveFileDialog
+        {
+            Title = "Save tape",
+            Filter = "Text files (*.txt)|*.txt|All files (*.*)|*.*",
+            FileName = $"tape-{DateTime.Now:yyyyMMdd-HHmmss}.txt"
+        };
+
+        if (dialog.ShowDialog(this) != DialogResult.OK)
+            return;
+
+        try
+        {
+            File.WriteAllText(dialog.FileName, BuildTapeText());
+            SetStatus($"Saved {Path.GetFileName(dialog.FileName)}");
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+        {
+            MessageBox.Show(this, ex.Message, "Save tape", MessageBoxButtons.OK, MessageBoxIcon.Error);
+        }
+    }
+
+    private void CopyTape()
+    {
+        if (_engine.Lines.Count == 0)
+        {
+            SetStatus("Nothing to copy");
+            return;
+        }
+
+        Clipboard.SetText(BuildTapeText());
+        SetStatus("Tape copied");
+    }
+
+    private string BuildTapeText()
+    {
+        var lines = _engine.Lines.Select(line => line.Result is null
+            ? line.Expression
+            : $"{line.Expression} = {CalcTapeEngine.Format(line.Result.Value)}");
+
+        return string.Join(Environment.NewLine, new[]
+        {
+            $"MyCalcTape {AppVersion} - {DateTime.Now:yyyy-MM-dd HH:mm}",
+            new string('-', 40)
+        }.Concat(lines).Concat(new[]
+        {
+            new string('-', 40),
+            $"Grand total: {CalcTapeEngine.Format(_engine.GrandTotal)}"
+        }));
+    }
+
+    /// <summary>Text shown by Help &gt; About (kept public so the harness can assert it).</summary>
+    public static string AboutText =>
+        $"MyCalcTape {AppVersion}\nTape calculator with a running history.\n\n" +
+        "\u00a9 (2026) by adrian.barbosa@gmail.com\n" +
+        $".NET {Environment.Version} / WinForms";
+
+    private void ShowAbout()
+    {
+        MessageBox.Show(
+            this,
+            AboutText,
+            "About MyCalcTape",
+            MessageBoxButtons.OK,
+            MessageBoxIcon.Information);
+    }
+
+    private string? PromptForText(string title, string label)
+    {
+        using var dialog = new Form
+        {
+            Text = title,
+            FormBorderStyle = FormBorderStyle.FixedDialog,
+            StartPosition = FormStartPosition.CenterParent,
+            ClientSize = new Size(360, 110),
+            MaximizeBox = false,
+            MinimizeBox = false,
+            ShowInTaskbar = false
+        };
+
+        var input = new TextBox { Left = 12, Top = 34, Width = 336, MaxLength = 200 };
+        var prompt = new Label { Text = label, Left = 12, Top = 12, AutoSize = true };
+        var ok = new Button { Text = "OK", DialogResult = DialogResult.OK, Left = 192, Top = 70, Width = 75 };
+        var cancel = new Button { Text = "Cancel", DialogResult = DialogResult.Cancel, Left = 273, Top = 70, Width = 75 };
+
+        dialog.Controls.AddRange(new Control[] { prompt, input, ok, cancel });
+        dialog.AcceptButton = ok;
+        dialog.CancelButton = cancel;
+
+        return dialog.ShowDialog(this) == DialogResult.OK ? input.Text : null;
+    }
+
+    protected override void OnKeyDown(KeyEventArgs e)
+    {
+        base.OnKeyDown(e);
+
+        string? tag = e.KeyCode switch
+        {
+            >= Keys.D0 and <= Keys.D9 => ((char)('0' + (e.KeyCode - Keys.D0))).ToString(),
+            >= Keys.NumPad0 and <= Keys.NumPad9 => ((char)('0' + (e.KeyCode - Keys.NumPad0))).ToString(),
+            Keys.Add => "add",
+            Keys.Subtract or Keys.OemMinus => "sub",
+            Keys.Multiply => "mul",
+            Keys.Divide or Keys.OemQuestion => "div",
+            Keys.Oemplus => e.Shift ? "add" : "equals",
+            Keys.Enter => "equals",
+            Keys.Back => "back",
+            Keys.Delete => "ce",
+            Keys.Escape => "clear",
+            Keys.OemPeriod or Keys.Oemcomma or Keys.Decimal => ".",
+            _ => null
+        };
+
+        // ABNT2/US keyboards: "*" is Shift+8, "%" is Shift+5, "(" / ")" are Shift+9 / Shift+0.
+        if (e.Shift)
+        {
+            tag = e.KeyCode switch
+            {
+                Keys.D8 => "mul",
+                Keys.D5 => "percent",
+                Keys.D9 => "open",
+                Keys.D0 => "close",
+                _ => tag
+            };
+        }
+
+        if (tag is null)
+            return;
+
+        if (tag is "equals" or "add" or "sub" or "mul" or "div")
+            e.SuppressKeyPress = true;
+
+        Execute(tag);
+    }
+
+    private void RefreshUi()
+    {
+        _display.Text = _engine.Display;
+        _expressionLabel.Text = new string('(', _engine.GroupDepth) + _engine.Expression;
+
+        _tape.BeginUpdate();
+        _tape.Items.Clear();
+        for (int i = 0; i < _engine.Lines.Count; i++)
+        {
+            TapeLine line = _engine.Lines[i];
+            var item = new ListViewItem(line.Expression)
+            {
+                BackColor = i % 2 == 0 ? _palette.Tape : _palette.TapeAlt,
+                ForeColor = _palette.Text,
+                UseItemStyleForSubItems = true
+            };
+
+            if (line.Result is { } result)
+            {
+                item.SubItems.Add(CalcTapeEngine.Format(result));
+            }
+            else
+            {
+                item.SubItems.Add(string.Empty);
+                item.Font = _memoFont;
+                item.ForeColor = _palette.Muted;
+            }
+
+            _tape.Items.Add(item);
+        }
+
+        if (_tape.Items.Count > 0)
+            _tape.EnsureVisible(_tape.Items.Count - 1);
+
+        _tape.EndUpdate();
+        _grandTotalLabel.Text = $"GT: {CalcTapeEngine.Format(_engine.GrandTotal)}";
+        SetStatus(_engine.PendingOperation is { } pending
+            ? $"Pending: {pending.Symbol()}"
+            : "Ready");
+    }
+
+    private void SetStatus(string text) => _statusLabel.Text = text;
+
+    private sealed record Palette(
+        bool IsDark,
+        Color Form,
+        Color Surface,
+        Color Text,
+        Color Muted,
+        Color Button,
+        Color ButtonText,
+        Color Accent,
+        Color AccentText,
+        Color Tape,
+        Color TapeAlt,
+        Color DisplayBg,
+        Color DisplayText,
+        Color Border,
+        Color MenuBg)
+    {
+        public static Palette Light { get; } = new(
+            IsDark: false,
+            Form: Color.White,
+            Surface: Color.White,
+            Text: Color.FromArgb(40, 40, 40),
+            Muted: Color.FromArgb(110, 110, 110),
+            Button: Color.FromArgb(245, 245, 245),
+            ButtonText: Color.FromArgb(40, 40, 40),
+            Accent: Color.FromArgb(43, 93, 138),
+            AccentText: Color.White,
+            Tape: Color.FromArgb(250, 250, 247),
+            TapeAlt: Color.FromArgb(243, 243, 238),
+            DisplayBg: Color.FromArgb(245, 249, 252),
+            DisplayText: Color.FromArgb(43, 93, 138),
+            Border: Color.FromArgb(214, 219, 226),
+            MenuBg: Color.FromArgb(247, 247, 247));
+
+        public static Palette Dark { get; } = new(
+            IsDark: true,
+            Form: Color.FromArgb(30, 31, 34),
+            Surface: Color.FromArgb(38, 39, 43),
+            Text: Color.FromArgb(233, 234, 236),
+            Muted: Color.FromArgb(164, 167, 173),
+            Button: Color.FromArgb(52, 54, 60),
+            ButtonText: Color.FromArgb(233, 234, 236),
+            Accent: Color.FromArgb(63, 124, 173),
+            AccentText: Color.White,
+            Tape: Color.FromArgb(27, 28, 31),
+            TapeAlt: Color.FromArgb(35, 36, 40),
+            DisplayBg: Color.FromArgb(18, 19, 22),
+            DisplayText: Color.FromArgb(127, 176, 212),
+            Border: Color.FromArgb(58, 61, 68),
+            MenuBg: Color.FromArgb(38, 39, 43));
+    }
+
+    private sealed class PaletteColorTable : ProfessionalColorTable
+    {
+        private readonly Palette _palette;
+
+        public PaletteColorTable(Palette palette) => _palette = palette;
+
+        public override Color ToolStripDropDownBackground => _palette.MenuBg;
+        public override Color MenuItemSelected => _palette.Accent;
+        public override Color MenuItemSelectedGradientBegin => _palette.Accent;
+        public override Color MenuItemSelectedGradientEnd => _palette.Accent;
+        public override Color MenuItemBorder => _palette.Accent;
+        public override Color ToolStripGradientBegin => _palette.MenuBg;
+        public override Color ToolStripGradientMiddle => _palette.MenuBg;
+        public override Color ToolStripGradientEnd => _palette.MenuBg;
+        public override Color ImageMarginGradientBegin => _palette.MenuBg;
+        public override Color ImageMarginGradientMiddle => _palette.MenuBg;
+        public override Color ImageMarginGradientEnd => _palette.MenuBg;
+        public override Color CheckBackground => _palette.Accent;
+        public override Color CheckSelectedBackground => _palette.Accent;
+    }
+}

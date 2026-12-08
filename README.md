@@ -1,0 +1,61 @@
+# MyCalcTape
+
+A CalcTape-style **tape calculator** for Windows, written in C# / WinForms (.NET 8, x64).
+Every operation is appended to a scrollable tape, so you can review, save, and copy
+the whole calculation instead of losing it after `=`.
+
+## Features
+
+- Running tape with expression + result columns (memos, subtotal, grand total)
+- Add, subtract, multiply, divide, percent, sign toggle, backspace
+- Parentheses with nesting and implicit multiplication (`2(3+4)`)
+- Full keyboard support (digits, `+ - * /`, `,` or `.` decimals, `Enter`, `Esc`, `Backspace`)
+- Chained calculations after `=` (`4 * 5 = + 13 =` → `33`) without duplicated operators
+- Save tape to `.txt`, copy tape to the clipboard
+- Grand Total accumulates every completed calculation
+- Settings (Edit → Settings…, `Ctrl+,`), applied and saved automatically:
+  theme (System/Light/Dark), tape position (Left/Top), always visible, UI size (Small/Medium/Large)
+- Version shown in the title, derived from `version.txt`
+- About: © (2026) by adrian.barbosa@gmail.com
+
+## Build
+
+Requires the .NET 8 SDK (or newer) and Windows.
+
+```bash
+bash build.sh     # WSL or Git Bash: build + tests + publish
+```
+
+```bat
+build.cmd         :: Windows cmd: build + tests + publish
+```
+
+Both scripts build, run the core and UI test suites, publish a **self-contained single
+file** to `dist/win-x64/MyCalcTape.exe` (no DLLs, no .NET runtime required on the target),
+and only then bump the patch number in `version.txt`.
+
+For a fixed release build (keeps `version.txt` unchanged): `bash build.sh --no-bump`
+(or `build.cmd --no-bump`).
+
+Run the app: `dist/win-x64/MyCalcTape.exe`.
+
+## Tests
+
+- `tests/CalcTape.Tests` – console harness for `CalcTapeEngine` (826 assertions)
+- `tests/CalcTape.UiTests` – instantiates `MainForm`, clicks keypad buttons, checks the tape,
+  settings persistence, themes, tape placement and sizes (163 assertions)
+
+No NuGet packages, no test framework: plain exit codes (`0` = pass).
+
+## Documentation
+
+- English: [docs/en_us.md](docs/en_us.md)
+- Português: [docs/pt_br.md](docs/pt_br.md)
+
+## Versioning
+
+`version.txt` holds `X.Y.Z`. It started at `0.0.1` and reached `1.0.0`, the first stable
+release. Regular builds increment the patch (`Z`) after every build that passes tests and
+publish; `--no-bump` publishes a release without changing the version. The value is
+compiled into the assembly version, so the title bar always matches the last successful
+build.

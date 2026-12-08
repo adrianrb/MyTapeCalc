@@ -1,0 +1,108 @@
+# MyCalcTape — English
+
+Tape calculator for Windows (C# / WinForms, .NET 8, x64). Operations are appended to a
+running tape with two columns: expression and result.
+
+## Usage
+
+| Key | Action |
+| --- | --- |
+| `0`-`9`, `.` or `,` | Number entry (both separators accepted) |
+| `+` `-` `*` `/` | Operator (`Shift+=` for `+`, `Shift+8` for `*`, `Shift+5` for `%`) |
+| `(` `)` buttons | Grouping (`Shift+9` / `Shift+0` on the keyboard) |
+| `Enter` / `=` | Evaluate |
+| `%` button | Percent of the accumulator for `+` / `-`, otherwise value / 100 |
+| `±` | Toggle sign |
+| `Backspace` | Delete last digit |
+| `Delete` | Clear entry (CE) |
+| `Esc` | Clear everything (C) |
+| `Ctrl+S` | Save tape to text file |
+| `Ctrl+C` | Copy tape |
+| `Ctrl+M` | Add memo |
+| `Ctrl+Delete` | Clear tape |
+| `Ctrl+,` | Open Settings |
+
+Buttons: `Memo` inserts a free-text note line, `Subtotal` prints the current accumulator,
+`GT` prints the accumulated grand total.
+
+## Settings
+
+`Edit → Settings…` (or `Ctrl+,`) opens a dialog where every change is applied and saved
+immediately — there is no OK/Apply step:
+
+| Setting | Options |
+| --- | --- |
+| Theme | System (follows Windows), Light, Dark |
+| Tape | Left (side by side with the keypad) or Top |
+| Always visible | Keeps the window on top of other windows |
+| Size | Small (820×560), Medium (940×640), Large (1120×760) |
+
+Settings are stored as JSON in `%APPDATA%\MyCalcTape\settings.json` and reloaded on the
+next start. The window and all colors update as soon as an option changes.
+
+## Semantics
+
+- **Immediate execution, left to right**: `2 + 3 × 4 =` yields `20`, not `14`.
+  This matches adding-machine/tape behavior and is intentional.
+- Every operator press writes a tape line with the running result.
+- An operator pressed after `=` continues from the previous result (`4 * 5 = + 13 =` → `33`).
+- Consecutive operators replace the pending one (`2 + * 3 =` → `6`), never producing `**` or `++`.
+- `=` repeated repeats the last operation (`2 + 3 = =` → `8`).
+- Parentheses group subexpressions and nest: `(2 + 3) * 4 =` → `20`, `2 * (3 + (4 * 5)) =` → `46`.
+  A group left open is closed automatically by `=`; `2(3+4)` implies `2*(3+4)`.
+- Grand total sums the result of each completed `=`.
+- Display is fixed to 2 decimals (rounded half away from zero); the engine keeps the
+  full `decimal` precision internally and formats only for display.
+- Division by zero shows "Cannot divide by zero" and keeps the current entry.
+
+## Architecture
+
+| Path | Purpose |
+| --- | --- |
+| `src/CalcTape.Core` | `CalcTapeEngine` (state machine + group stack) + `TapeLine` records. No UI/business coupling. Uses invariant culture. |
+| `src/CalcTape.App` | WinForms UI (`MainForm`, `SettingsForm`, `AppSettings`; code-only, no designer files). All input funnels through one `Execute(string tag)` method. |
+| `tests/CalcTape.Tests` | Console assertions against the engine. |
+| `tests/CalcTape.UiTests` | Builds `MainForm` off-screen, clicks keypad buttons by `Name` (`Key_<tag>`), asserts tape/display. |
+
+## Build and test
+
+```bash
+bash build.sh    # WSL/Git Bash
+```
+
+```bat
+build.cmd
+```
+
+Steps: `dotnet build MyCalcTape.sln -c Release` → core tests → UI tests →
+`dotnet publish src/CalcTape.App -r win-x64 --self-contained true -p:PublishSingleFile=true`
+→ bump patch in `version.txt`.
+
+Use `bash build.sh --no-bump` (or `build.cmd --no-bump`) to publish the current version
+without incrementing it, e.g. for the `1.0.0` release.
+
+The publish is **self-contained and single-file**: `dist/win-x64/` contains only
+`MyCalcTape.exe` (no DLLs), so the target machine needs no .NET runtime. The executable is
+a native x64 app (`PE32+ x86-64`); building still requires the .NET 8 SDK.
+
+## Versioning
+
+`version.txt` = `X.Y.Z`; development started at `0.0.1` and `1.0.0` is the first stable
+release. Regular builds increment `Z` after each fully successful build; `--no-bump`
+publishes a release without touching the file. `Directory.Build.props` injects the value
+as `Version`/`AssemblyVersion`/`FileVersion`, so the window title shows the last successful
+build.
+
+## Known limitations
+
+- No operator precedence: evaluation stays left to right — use parentheses to group.
+- No memory keys (M+, MR, ...) yet.
+- Tape resets when the app closes; use File → Save tape to keep it.
+- Windows only (WinForms + x64 apphost).
+- Settings are per Windows user (stored under `%APPDATA%`); there is no portable mode.
+
+## About
+
+Help → About shows the version and:
+
+© (2026) by adrian.barbosa@gmail.com
