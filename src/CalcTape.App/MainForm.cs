@@ -56,6 +56,8 @@ public sealed class MainForm : Form
     {
         BuildUi();
         UpdateMinimumSize();
+        this.PerformLayout();
+        this.Update();
     }
 
     private void BuildUi()

@@ -53,7 +53,7 @@ public sealed class SettingsForm : Form
         var always = new CheckBox
         {
             Name = "AlwaysVisible",
-            Left = 180,
+            Left = 12,
             Top = 296,
             Width = 168,
             Height = 24
