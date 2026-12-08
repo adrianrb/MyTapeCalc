@@ -316,9 +316,20 @@ internal static class Program
             Assert("default size is medium", UiSize.Medium, missing.Size);
             Assert("speech defaults to off", false, missing.SpeakResults);
 
+            string auto = path + ".auto";
+            Assert("plain load does not create ini", false, File.Exists(auto));
+            AppSettings generated = AppSettings.Load(auto, createIfMissing: true);
+            Assert("startup creates missing ini", true, File.Exists(auto));
+            string generatedText = File.ReadAllText(auto);
+            Assert("generated ini stores defaults", true,
+                generatedText.Contains("Language=Auto") && generatedText.Contains("Size=Medium"));
+            Assert("generated settings use defaults", UiSize.Medium, generated.Size);
+            File.Delete(auto);
+
             File.WriteAllText(legacy, "{\n  \"Theme\": \"Dark\",\n  \"Tape\": \"Top\",\n  \"AlwaysVisible\": true,\n  \"Size\": \"Large\"\n}");
             File.Delete(path);
-            AppSettings migrated = AppSettings.Load(path);
+            AppSettings migrated = AppSettings.Load(path, createIfMissing: true);
+            Assert("legacy migration creates ini", true, File.Exists(path));
             Assert("legacy json theme migrated", AppTheme.Dark, migrated.Theme);
             Assert("legacy json tape migrated", TapePlacement.Top, migrated.Tape);
             Assert("legacy json size migrated", UiSize.Large, migrated.Size);
@@ -327,6 +338,7 @@ internal static class Program
         finally
         {
             File.Delete(path);
+            File.Delete(path + ".auto");
             File.Delete(legacy);
         }
     }

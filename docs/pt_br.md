@@ -40,8 +40,9 @@ imediatamente — não existe botão OK/Aplicar:
 | Falar resultados | Lê em voz alta os resultados de `=`, `Subtotal` e `GT` com a voz SAPI do Windows no idioma atual |
 
 As configurações ficam em um arquivo INI em `%APPDATA%\MyCalcTape\settings.ini` e são
-recarregadas na próxima abertura. Um `settings.json` antigo é importado automaticamente na
-primeira vez. A janela e todas as cores mudam no momento em que a opção é alterada. Com
+recarregadas na próxima abertura. Se o arquivo não existir, ele é criado na inicialização
+com as opções padrão. Um `settings.json` antigo é importado automaticamente na primeira
+vez. A janela e todas as cores mudam no momento em que a opção é alterada. Com
 **Idioma = Automático** a interface segue o idioma do Windows e usa inglês quando ele não é
 uma das 10 línguas suportadas.
 

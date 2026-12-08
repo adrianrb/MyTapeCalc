@@ -45,21 +45,37 @@ public sealed class AppSettings
         "MyCalcTape",
         "settings.ini");
 
+    /// <summary>
+    /// Loads the settings. With no path, the real user settings are read and the INI file
+    /// is created (with the defaults) when it does not exist yet.
+    /// </summary>
     public static AppSettings Load(string? path = null)
+        => Load(path, createIfMissing: path is null);
+
+    public static AppSettings Load(string? path, bool createIfMissing)
     {
         path ??= DefaultPath;
 
         try
         {
+            AppSettings settings;
             if (File.Exists(path))
-                return FromIni(File.ReadAllLines(path));
+            {
+                settings = FromIni(File.ReadAllLines(path));
+            }
+            else
+            {
+                // Upgrade path: an older build stored the same options as JSON.
+                string legacy = Path.ChangeExtension(path, ".json");
+                settings = !string.Equals(legacy, path, StringComparison.OrdinalIgnoreCase) && File.Exists(legacy)
+                    ? LegacyJson.Load(legacy)
+                    : new AppSettings();
 
-            // Upgrade path: an older build stored the same options as JSON.
-            string legacy = Path.ChangeExtension(path, ".json");
-            if (!string.Equals(legacy, path, StringComparison.OrdinalIgnoreCase) && File.Exists(legacy))
-                return LegacyJson.Load(legacy);
+                if (createIfMissing)
+                    settings.Save(path);
+            }
 
-            return new AppSettings();
+            return settings;
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or FormatException)
         {

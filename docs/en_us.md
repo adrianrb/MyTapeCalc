@@ -40,7 +40,8 @@ immediately — there is no OK/Apply step:
 | Speak results | Reads `=`, `Subtotal` and `GT` results aloud with the Windows SAPI voice of the current language |
 
 Settings are stored as an INI file in `%APPDATA%\MyCalcTape\settings.ini` and reloaded on
-the next start. A legacy `settings.json` is imported automatically the first time. The
+the next start. If the file does not exist, it is created on startup with the default
+options. A legacy `settings.json` is imported automatically the first time. The
 window and all colors update as soon as an option changes. With **Language = Auto** the
 interface follows the Windows UI language and falls back to English when it is not one of
 the 10 supported languages.
