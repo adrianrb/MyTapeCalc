@@ -50,7 +50,7 @@ internal static class Program
 
     private static void VersionInTitle(MainForm form)
         => Assert("title contains version", true,
-            System.Text.RegularExpressions.Regex.IsMatch(form.Text, @"^MyCalcTape \d+\.\d+\.\d+$"));
+            System.Text.RegularExpressions.Regex.IsMatch(form.Text, @"^MyTapeCalc \d+\.\d+\.\d+$"));
 
     private static void AddTwoNumbers(MainForm form)
     {
@@ -279,7 +279,7 @@ internal static class Program
 
     private static void SettingsPersistence()
     {
-        string path = Path.Combine(Path.GetTempPath(), "mycalctape-settings-" + Guid.NewGuid().ToString("N") + ".ini");
+        string path = Path.Combine(Path.GetTempPath(), "mytapecalc-settings-" + Guid.NewGuid().ToString("N") + ".ini");
         string legacy = Path.ChangeExtension(path, ".json");
 
         try
@@ -316,6 +316,13 @@ internal static class Program
             Assert("default size is medium", UiSize.Medium, missing.Size);
             Assert("speech defaults to off", false, missing.SpeakResults);
 
+            Assert("default ini sits beside the executable", true,
+                string.Equals(
+                    Path.TrimEndingDirectorySeparator(Path.GetDirectoryName(AppSettings.DefaultPath) ?? string.Empty),
+                    Path.TrimEndingDirectorySeparator(AppContext.BaseDirectory),
+                    StringComparison.OrdinalIgnoreCase));
+            Assert("default ini file name", "MyTapeCalc.ini", Path.GetFileName(AppSettings.DefaultPath));
+
             string auto = path + ".auto";
             Assert("plain load does not create ini", false, File.Exists(auto));
             AppSettings generated = AppSettings.Load(auto, createIfMissing: true);
@@ -345,7 +352,7 @@ internal static class Program
 
     private static void SettingsDialog()
     {
-        string path = Path.Combine(Path.GetTempPath(), "mycalctape-settings-" + Guid.NewGuid().ToString("N") + ".ini");
+        string path = Path.Combine(Path.GetTempPath(), "mytapecalc-settings-" + Guid.NewGuid().ToString("N") + ".ini");
 
         try
         {
@@ -550,13 +557,14 @@ internal static class Program
 
         Assert("settings menu item", true, settings is not null);
         Assert("settings menu shortcut", Keys.Control | Keys.Oemcomma, settings?.ShortcutKeys);
+        Assert("settings menu shortcut label", "Ctrl+,", settings?.ShortcutKeyDisplayString);
         Assert("about menu item", true, about is not null);
     }
 
     private static void AboutText(MainForm form)
     {
         Assert("about shows copyright", true, form.AboutText.Contains("(2026) by adrian.barbosa@gmail.com"));
-        Assert("about shows product", true, form.AboutText.StartsWith("MyCalcTape ", StringComparison.Ordinal));
+        Assert("about shows product", true, form.AboutText.StartsWith("MyTapeCalc ", StringComparison.Ordinal));
     }
 
     private static ToolStripMenuItem? FindMenuItem(ToolStripItemCollection items, string name)

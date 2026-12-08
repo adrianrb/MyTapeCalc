@@ -6,9 +6,9 @@ cd /d "%~dp0"
 set /p version=<version.txt
 set no_bump=0
 if /i "%~1"=="--no-bump" set no_bump=1
-echo == Build MyCalcTape %version% (win-x64) ==
+echo == Build MyTapeCalc %version% (win-x64) ==
 
-dotnet build MyCalcTape.sln -c Release --nologo || exit /b 1
+dotnet build MyTapeCalc.sln -c Release --nologo || exit /b 1
 echo == Core tests ==
 dotnet run --project tests\CalcTape.Tests -c Release --no-build || exit /b 1
 echo == UI tests ==

@@ -20,9 +20,9 @@ else
 fi
 
 version="$(tr -d '[:space:]' < version.txt)"
-echo "== Build MyCalcTape $version (win-x64) =="
+echo "== Build MyTapeCalc $version (win-x64) =="
 
-"$dotnet_cmd" build MyCalcTape.sln -c Release --nologo
+"$dotnet_cmd" build MyTapeCalc.sln -c Release --nologo
 echo "== Core tests =="
 "$dotnet_cmd" run --project tests/CalcTape.Tests -c Release --no-build
 echo "== UI tests =="

@@ -4,8 +4,8 @@
     <AssemblyVersion>$(Version)</AssemblyVersion>
     <FileVersion>$(Version)</FileVersion>
     <InformationalVersion>$(Version)</InformationalVersion>
-    <Product>MyCalcTape</Product>
-    <Company>MyCalcTape</Company>
+    <Product>MyTapeCalc</Product>
+    <Company>MyTapeCalc</Company>
     <LangVersion>latest</LangVersion>
     <Nullable>enable</Nullable>
     <ImplicitUsings>enable</ImplicitUsings>

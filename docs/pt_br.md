@@ -1,4 +1,4 @@
-# MyCalcTape — Português (Brasil)
+# MyTapeCalc — Português (Brasil)
 
 Calculadora de fita para Windows (C# / WinForms, .NET 8, x64). As operações são
 empilhadas em uma fita com duas colunas: expressão e resultado.
@@ -39,10 +39,11 @@ imediatamente — não existe botão OK/Aplicar:
 | Idioma | Automático (sistema) ou uma das 10 línguas: English, Português, Español, Français, Deutsch, Italiano, 日本語, 中文, Русский, 한국어 |
 | Falar resultados | Lê em voz alta os resultados de `=`, `Subtotal` e `GT` com a voz SAPI do Windows no idioma atual |
 
-As configurações ficam em um arquivo INI em `%APPDATA%\MyCalcTape\settings.ini` e são
-recarregadas na próxima abertura. Se o arquivo não existir, ele é criado na inicialização
-com as opções padrão. Um `settings.json` antigo é importado automaticamente na primeira
-vez. A janela e todas as cores mudam no momento em que a opção é alterada. Com
+As configurações ficam em `MyTapeCalc.ini` **na mesma pasta do executável** (modo portátil)
+e são recarregadas na próxima abertura. Se o arquivo não existir, ele é criado na
+inicialização com as opções padrão. Versões antigas gravavam em `%APPDATA%\MyTapeCalc`;
+esses valores (INI ou JSON) são importados automaticamente na primeira vez. A janela e
+todas as cores mudam no momento em que a opção é alterada. Com
 **Idioma = Automático** a interface segue o idioma do Windows e usa inglês quando ele não é
 uma das 10 línguas suportadas.
 
@@ -97,7 +98,7 @@ bash build.sh    # WSL/Git Bash
 build.cmd
 ```
 
-Passos: `dotnet build MyCalcTape.sln -c Release` → testes do núcleo → testes de UI →
+Passos: `dotnet build MyTapeCalc.sln -c Release` → testes do núcleo → testes de UI →
 `dotnet publish src/CalcTape.App -r win-x64 --self-contained true -p:PublishSingleFile=true`
 → incremento do patch em `version.txt`.
 
@@ -105,7 +106,7 @@ Use `bash build.sh --no-bump` (ou `build.cmd --no-bump`) para publicar a versão
 incrementá-la, por exemplo para a versão `1.0.0`.
 
 A publicação é **autocontida e em arquivo único**: `dist/win-x64/` contém apenas
-`MyCalcTape.exe` (sem DLLs), então a máquina de destino não precisa do .NET Runtime. O
+`MyTapeCalc.exe` (sem DLLs), então a máquina de destino não precisa do .NET Runtime. O
 executável é nativo x64 (`PE32+ x86-64`); o build ainda exige o .NET 8 SDK.
 
 ## Versionamento
@@ -122,7 +123,7 @@ build com sucesso.
 - A fita é perdida ao fechar o app; use Arquivo → Salvar fita.
 - Somente Windows (WinForms + apphost x64).
 - A fala precisa de uma voz SAPI do idioma instalada no Windows; sem ela, é ignorada silenciosamente.
-- Configurações por usuário do Windows (em `%APPDATA%`); não há modo portátil.
+- Configurações portáteis (`MyTapeCalc.ini` na pasta do executável); essa pasta precisa ter permissão de escrita.
 
 ## Sobre
 

@@ -1,4 +1,4 @@
-# MyCalcTape — English
+# MyTapeCalc — English
 
 Tape calculator for Windows (C# / WinForms, .NET 8, x64). Operations are appended to a
 running tape with two columns: expression and result.
@@ -39,9 +39,10 @@ immediately — there is no OK/Apply step:
 | Language | Auto (system) or one of 10 languages: English, Português, Español, Français, Deutsch, Italiano, 日本語, 中文, Русский, 한국어 |
 | Speak results | Reads `=`, `Subtotal` and `GT` results aloud with the Windows SAPI voice of the current language |
 
-Settings are stored as an INI file in `%APPDATA%\MyCalcTape\settings.ini` and reloaded on
-the next start. If the file does not exist, it is created on startup with the default
-options. A legacy `settings.json` is imported automatically the first time. The
+Settings are stored as `MyTapeCalc.ini` **next to the executable**, so the app stays
+portable, and reloaded on the next start. If the file does not exist, it is created on
+startup with the default options. Older builds stored settings in `%APPDATA%\MyTapeCalc`;
+those values (INI or JSON) are imported automatically the first time. The
 window and all colors update as soon as an option changes. With **Language = Auto** the
 interface follows the Windows UI language and falls back to English when it is not one of
 the 10 supported languages.
@@ -92,7 +93,7 @@ bash build.sh    # WSL/Git Bash
 build.cmd
 ```
 
-Steps: `dotnet build MyCalcTape.sln -c Release` → core tests → UI tests →
+Steps: `dotnet build MyTapeCalc.sln -c Release` → core tests → UI tests →
 `dotnet publish src/CalcTape.App -r win-x64 --self-contained true -p:PublishSingleFile=true`
 → bump patch in `version.txt`.
 
@@ -100,7 +101,7 @@ Use `bash build.sh --no-bump` (or `build.cmd --no-bump`) to publish the current 
 without incrementing it, e.g. for the `1.0.0` release.
 
 The publish is **self-contained and single-file**: `dist/win-x64/` contains only
-`MyCalcTape.exe` (no DLLs), so the target machine needs no .NET runtime. The executable is
+`MyTapeCalc.exe` (no DLLs), so the target machine needs no .NET runtime. The executable is
 a native x64 app (`PE32+ x86-64`); building still requires the .NET 8 SDK.
 
 ## Versioning
@@ -118,7 +119,7 @@ build.
 - Tape resets when the app closes; use File → Save tape to keep it.
 - Windows only (WinForms + x64 apphost).
 - Spoken results need a SAPI voice for the language installed on Windows; when absent, speech is silently skipped.
-- Settings are per Windows user (stored under `%APPDATA%`); there is no portable mode.
+- Settings are portable (`MyTapeCalc.ini` beside the executable); that folder must be writable.
 
 ## About
 

@@ -1,4 +1,4 @@
-# MyCalcTape
+# MyTapeCalc
 
 A CalcTape-style **tape calculator** for Windows, written in C# / WinForms (.NET 8, x64).
 Every operation is appended to a scrollable tape, so you can review, save, and copy
@@ -20,7 +20,8 @@ the whole calculation instead of losing it after `=`.
 - 10 UI languages (English, Portuguese, Spanish, French, German, Italian, Japanese,
   Chinese, Russian, Korean); the default follows the Windows UI language
 - Optional text-to-speech of results using the Windows SAPI voice of the selected language
-- Settings stored in `%APPDATA%\MyCalcTape\settings.ini` and restored on startup
+- Settings stored in `MyTapeCalc.ini` beside the executable (portable) and restored on startup;
+  a missing file is created with the defaults, and older `%APPDATA%` settings are imported once
 - Fixed 1:2 calculator area (250×500 minimum); maximized window disabled
 - Minimum layout: calculator 250×500, tape 300×calcHeight on the left or calcWidth×150 on top
 - Version shown in the title, derived from `version.txt`
@@ -40,13 +41,13 @@ build.cmd         :: Windows cmd: build + tests + publish
 ```
 
 Both scripts build, run the core and UI test suites, publish a **self-contained single
-file** to `dist/win-x64/MyCalcTape.exe` (no DLLs, no .NET runtime required on the target),
+file** to `dist/win-x64/MyTapeCalc.exe` (no DLLs, no .NET runtime required on the target),
 and only then bump the patch number in `version.txt`.
 
 For a fixed release build (keeps `version.txt` unchanged): `bash build.sh --no-bump`
 (or `build.cmd --no-bump`).
 
-Run the app: `dist/win-x64/MyCalcTape.exe`.
+Run the app: `dist/win-x64/MyTapeCalc.exe`.
 
 ## Tests
 

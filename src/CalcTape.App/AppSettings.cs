@@ -24,7 +24,7 @@ public enum UiSize
 
 /// <summary>
 /// Application preferences. They are stored as an INI file in
-/// <c>%APPDATA%\MyCalcTape\settings.ini</c> and restored on startup.
+/// <c>%APPDATA%\MyTapeCalc\settings.ini</c> and restored on startup.
 /// </summary>
 public sealed class AppSettings
 {
@@ -40,40 +40,47 @@ public sealed class AppSettings
 
     public bool SpeakResults { get; set; }
 
-    public static string DefaultPath => Path.Combine(
+    /// <summary>Settings live next to the executable, so the app stays portable.</summary>
+    public static string DefaultPath => Path.Combine(AppContext.BaseDirectory, "MyTapeCalc.ini");
+
+    private static string LegacyDirectory => Path.Combine(
         Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData),
-        "MyCalcTape",
-        "settings.ini");
+        "MyTapeCalc");
 
     /// <summary>
-    /// Loads the settings. With no path, the real user settings are read and the INI file
-    /// is created (with the defaults) when it does not exist yet.
+    /// Loads the settings. With no path, the INI beside the executable is read and
+    /// created (with the defaults) when it does not exist yet. Settings from older
+    /// builds in <c>%APPDATA%\MyTapeCalc</c> are imported once.
     /// </summary>
     public static AppSettings Load(string? path = null)
         => Load(path, createIfMissing: path is null);
 
     public static AppSettings Load(string? path, bool createIfMissing)
     {
+        bool isDefaultPath = path is null;
         path ??= DefaultPath;
 
         try
         {
-            AppSettings settings;
             if (File.Exists(path))
-            {
-                settings = FromIni(File.ReadAllLines(path));
-            }
-            else
-            {
-                // Upgrade path: an older build stored the same options as JSON.
-                string legacy = Path.ChangeExtension(path, ".json");
-                settings = !string.Equals(legacy, path, StringComparison.OrdinalIgnoreCase) && File.Exists(legacy)
-                    ? LegacyJson.Load(legacy)
-                    : new AppSettings();
+                return FromIni(File.ReadAllLines(path));
 
-                if (createIfMissing)
-                    settings.Save(path);
-            }
+            string legacyIni = Path.Combine(LegacyDirectory, "settings.ini");
+            string legacyJsonInAppData = Path.Combine(LegacyDirectory, "settings.json");
+            string legacyJson = Path.ChangeExtension(path, ".json");
+
+            AppSettings settings;
+            if (isDefaultPath && File.Exists(legacyIni))
+                settings = FromIni(File.ReadAllLines(legacyIni));
+            else if (isDefaultPath && File.Exists(legacyJsonInAppData))
+                settings = LegacyJson.Load(legacyJsonInAppData);
+            else if (!string.Equals(legacyJson, path, StringComparison.OrdinalIgnoreCase) && File.Exists(legacyJson))
+                settings = LegacyJson.Load(legacyJson);
+            else
+                settings = new AppSettings();
+
+            if (createIfMissing)
+                settings.Save(path);
 
             return settings;
         }
@@ -104,7 +111,7 @@ public sealed class AppSettings
     private string ToIni()
     {
         var builder = new StringBuilder();
-        builder.AppendLine("; MyCalcTape settings");
+        builder.AppendLine("; MyTapeCalc settings");
         builder.AppendLine("[General]");
         builder.AppendLine($"Language={Language}");
         builder.AppendLine($"Theme={Theme}");

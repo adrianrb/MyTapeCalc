@@ -79,7 +79,7 @@ public sealed class MainForm : Form
             _ => 1.15f
         };
 
-        Text = $"MyCalcTape {AppVersion}";
+        Text = $"MyTapeCalc {AppVersion}";
         BackColor = _palette.Form;
         ForeColor = _palette.Text;
         MaximizeBox = false;
@@ -419,7 +419,8 @@ public sealed class MainForm : Form
         edit.DropDownItems.Add(new ToolStripMenuItem(_text["menu.settings"], null, (_, _) => ShowSettings())
         {
             Name = "MenuSettings",
-            ShortcutKeys = Keys.Control | Keys.Oemcomma
+            ShortcutKeys = Keys.Control | Keys.Oemcomma,
+            ShortcutKeyDisplayString = "Ctrl+,"
         });
 
         var help = new ToolStripMenuItem(_text["menu.help"]) { Name = "MenuHelp" };
@@ -612,7 +613,7 @@ public sealed class MainForm : Form
 
         return string.Join(Environment.NewLine, new[]
         {
-            $"MyCalcTape {AppVersion} - {DateTime.Now:yyyy-MM-dd HH:mm}",
+            $"MyTapeCalc {AppVersion} - {DateTime.Now:yyyy-MM-dd HH:mm}",
             new string('-', 40)
         }.Concat(lines).Concat(new[]
         {
