@@ -54,7 +54,7 @@ public sealed class SettingsForm : Form
         {
             Name = "AlwaysVisible",
             Left = 180,
-            Top = 112,
+            Top = 296,
             Width = 168,
             Height = 24
         };
