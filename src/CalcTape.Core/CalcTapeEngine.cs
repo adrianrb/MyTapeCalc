@@ -92,8 +92,31 @@ public sealed class CalcTapeEngine
     {
         if (_justEvaluated || _entryFromGroup)
             return;
+
         if (_entry.Length > 0)
+        {
             _entry = _entry[..^1];
+            return;
+        }
+
+        // No operand typed yet: remove the operator of the operation under construction.
+        if (_pending is null)
+            return;
+
+        string previous = string.Join(' ', _expression);
+        _pending = null;
+        _lastOperation = null;
+        _lastOperand = string.Empty;
+
+        if (_expression.Count > 0 && IsOperatorToken(_expression[^1]))
+            _expression.RemoveAt(_expression.Count - 1);
+
+        // Keep the last tape line in sync with the removed operator.
+        if (_lines.Count > 0 && _lines[^1].Kind == TapeLineKind.Calculation &&
+            _lines[^1].Expression == previous)
+        {
+            _lines[^1] = _lines[^1] with { Expression = string.Join(' ', _expression) };
+        }
     }
 
     public void ClearEntry()

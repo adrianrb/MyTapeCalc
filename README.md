@@ -8,16 +8,23 @@ the whole calculation instead of losing it after `=`.
 
 - Running tape with expression + result columns (memos, subtotal, grand total)
 - Add, subtract, multiply, divide, percent, sign toggle, backspace
+- Backspace removes the pending operator when no operand has been typed yet
 - Parentheses with nesting and implicit multiplication (`2(3+4)`)
 - Full keyboard support (digits, `+ - * /`, `,` or `.` decimals, `Enter`, `Esc`, `Backspace`)
 - Chained calculations after `=` (`4 * 5 = + 13 =` → `33`) without duplicated operators
 - Save tape to `.txt`, copy tape to the clipboard
 - Grand Total accumulates every completed calculation
 - Settings (Edit → Settings…, `Ctrl+,`), applied and saved automatically:
-  theme (System/Light/Dark), tape position (Left/Top), always visible, calculator size (Small/Medium/Large)
+  theme (System/Light/Dark), tape position (Left/Top), always visible, calculator size
+  (Small/Medium/Large, default Medium), language and spoken results
+- 10 UI languages (English, Portuguese, Spanish, French, German, Italian, Japanese,
+  Chinese, Russian, Korean); the default follows the Windows UI language
+- Optional text-to-speech of results using the Windows SAPI voice of the selected language
+- Settings stored in `%APPDATA%\MyCalcTape\settings.ini` and restored on startup
 - Fixed 1:2 calculator area (250×500 minimum); maximized window disabled
 - Minimum layout: calculator 250×500, tape 300×calcHeight on the left or calcWidth×150 on top
 - Version shown in the title, derived from `version.txt`
+- Application and dialog icon generated from `res/icon192x192.png`
 - About: © (2026) by adrian.barbosa@gmail.com
 
 ## Build
@@ -43,9 +50,10 @@ Run the app: `dist/win-x64/MyCalcTape.exe`.
 
 ## Tests
 
-- `tests/CalcTape.Tests` – console harness for `CalcTapeEngine` (826 assertions)
+- `tests/CalcTape.Tests` – console harness for `CalcTapeEngine` (838 assertions)
 - `tests/CalcTape.UiTests` – instantiates `MainForm`, clicks keypad buttons, checks the tape,
-  settings persistence, themes, tape placement, minimum sizes and the 1:2 ratio (172 assertions)
+  settings (INI), languages, icon, themes, tape placement, minimum sizes and the 1:2 ratio
+  (212 assertions)
 
 No NuGet packages, no test framework: plain exit codes (`0` = pass).
 

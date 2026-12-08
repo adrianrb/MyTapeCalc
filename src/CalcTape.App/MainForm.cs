@@ -22,6 +22,7 @@ public sealed class MainForm : Form
 
     private Palette _palette = Palette.Light;
     private float _scale = 1f;
+    private Localizer _text = Localizer.For(AppLanguage.Auto);
 
     private Panel? _body;
     private Control? _tapeHost;
@@ -43,6 +44,7 @@ public sealed class MainForm : Form
         StartPosition = FormStartPosition.CenterScreen;
         KeyPreview = true;
         Font = new Font("Segoe UI", 9F);
+        Icon = AppIcon.Create();
 
         BuildUi();
     }
@@ -69,6 +71,7 @@ public sealed class MainForm : Form
         _status = null;
 
         _palette = ResolvePalette();
+        _text = Localizer.For(_settings.Language);
         _scale = _settings.Size switch
         {
             UiSize.Small => 0.9f,
@@ -228,7 +231,7 @@ public sealed class MainForm : Form
         var panel = new GroupBox
         {
             Name = "TapePanel",
-            Text = "Tape",
+            Text = _text["tape.title"],
             Padding = new Padding(8),
             BackColor = _palette.Surface,
             ForeColor = _palette.Text
@@ -248,8 +251,8 @@ public sealed class MainForm : Form
             ForeColor = _palette.Text,
             Font = new Font("Consolas", 10F * _scale)
         };
-        _tape.Columns.Add("Expression", 300);
-        _tape.Columns.Add("Result", 120, HorizontalAlignment.Right);
+        _tape.Columns.Add(_text["tape.expression"], 300);
+        _tape.Columns.Add(_text["tape.result"], 120, HorizontalAlignment.Right);
         _tape.Resize += (_, _) =>
         {
             _tape.Columns[0].Width = Math.Max(120, _tape.ClientSize.Width - _tape.Columns[1].Width - 4);
@@ -336,7 +339,7 @@ public sealed class MainForm : Form
             ("4", "4", false, 3, 0, 1), ("5", "5", false, 3, 1, 1), ("6", "6", false, 3, 2, 1), ("+", "add", true, 3, 3, 1),
             ("1", "1", false, 4, 0, 1), ("2", "2", false, 4, 1, 1), ("3", "3", false, 4, 2, 1), ("=", "equals", true, 4, 3, 1),
             ("0", "0", false, 5, 0, 1), (".", ".", false, 5, 1, 1), ("\u00b1", "sign", false, 5, 2, 1), ("GT", "gt", false, 5, 3, 1),
-            ("Memo", "memo", false, 6, 0, 2), ("Subtotal", "subtotal", false, 6, 2, 2)
+            (_text["key.memo"], "memo", false, 6, 0, 2), (_text["key.subtotal"], "subtotal", false, 6, 2, 2)
         };
 
         foreach (var (text, tag, accent, row, column, span) in buttons)
@@ -403,23 +406,24 @@ public sealed class MainForm : Form
             Renderer = new ToolStripProfessionalRenderer(new PaletteColorTable(_palette))
         };
 
-        var file = new ToolStripMenuItem("&File");
-        file.DropDownItems.Add(new ToolStripMenuItem("&Save tape...", null, (_, _) => SaveTape()) { ShortcutKeys = Keys.Control | Keys.S });
-        file.DropDownItems.Add(new ToolStripMenuItem("&Copy tape", null, (_, _) => CopyTape()) { ShortcutKeys = Keys.Control | Keys.C });
+        var file = new ToolStripMenuItem(_text["menu.file"]) { Name = "MenuFile" };
+        file.DropDownItems.Add(new ToolStripMenuItem(_text["menu.save"], null, (_, _) => SaveTape()) { Name = "MenuSave", ShortcutKeys = Keys.Control | Keys.S });
+        file.DropDownItems.Add(new ToolStripMenuItem(_text["menu.copy"], null, (_, _) => CopyTape()) { Name = "MenuCopy", ShortcutKeys = Keys.Control | Keys.C });
         file.DropDownItems.Add(new ToolStripSeparator());
-        file.DropDownItems.Add(new ToolStripMenuItem("E&xit", null, (_, _) => Close()));
+        file.DropDownItems.Add(new ToolStripMenuItem(_text["menu.exit"], null, (_, _) => Close()) { Name = "MenuExit" });
 
-        var edit = new ToolStripMenuItem("&Edit");
-        edit.DropDownItems.Add(new ToolStripMenuItem("&Clear tape", null, (_, _) => DoClearAll()) { ShortcutKeys = Keys.Control | Keys.Delete });
-        edit.DropDownItems.Add(new ToolStripMenuItem("Add &memo...", null, (_, _) => AddMemoDialog()) { ShortcutKeys = Keys.Control | Keys.M });
+        var edit = new ToolStripMenuItem(_text["menu.edit"]) { Name = "MenuEdit" };
+        edit.DropDownItems.Add(new ToolStripMenuItem(_text["menu.clear"], null, (_, _) => DoClearAll()) { Name = "MenuClearTape", ShortcutKeys = Keys.Control | Keys.Delete });
+        edit.DropDownItems.Add(new ToolStripMenuItem(_text["menu.memo"], null, (_, _) => AddMemoDialog()) { Name = "MenuAddMemo", ShortcutKeys = Keys.Control | Keys.M });
         edit.DropDownItems.Add(new ToolStripSeparator());
-        edit.DropDownItems.Add(new ToolStripMenuItem("&Settings...", null, (_, _) => ShowSettings())
+        edit.DropDownItems.Add(new ToolStripMenuItem(_text["menu.settings"], null, (_, _) => ShowSettings())
         {
+            Name = "MenuSettings",
             ShortcutKeys = Keys.Control | Keys.Oemcomma
         });
 
-        var help = new ToolStripMenuItem("&Help");
-        help.DropDownItems.Add(new ToolStripMenuItem("&About", null, (_, _) => ShowAbout()));
+        var help = new ToolStripMenuItem(_text["menu.help"]) { Name = "MenuHelp" };
+        help.DropDownItems.Add(new ToolStripMenuItem(_text["menu.about"], null, (_, _) => ShowAbout()) { Name = "MenuAbout" });
 
         menu.Items.Add(file);
         menu.Items.Add(edit);
@@ -524,18 +528,21 @@ public sealed class MainForm : Form
         }
         catch (DivideByZeroException)
         {
-            SetStatus("Cannot divide by zero");
+            SetStatus(_text["status.divideByZero"]);
             SystemSounds.Beep.Play();
             return;
         }
         catch (OverflowException)
         {
-            SetStatus("Number too large");
+            SetStatus(_text["status.tooLarge"]);
             SystemSounds.Beep.Play();
             return;
         }
 
         RefreshUi();
+
+        if (_settings.SpeakResults && (tag is "equals" or "subtotal" or "gt"))
+            Speech.Speak(_engine.Display, _text.Language);
     }
 
     private void ShowSettings()
@@ -549,12 +556,12 @@ public sealed class MainForm : Form
     {
         _engine.ClearAll();
         RefreshUi();
-        SetStatus("Tape cleared");
+        SetStatus(_text["status.tapeCleared"]);
     }
 
     private void AddMemoDialog()
     {
-        string? text = PromptForText("Add memo", "Memo:");
+        string? text = PromptForText(_text["memo.title"], _text["memo.label"]);
         if (string.IsNullOrWhiteSpace(text))
             return;
 
@@ -566,8 +573,8 @@ public sealed class MainForm : Form
     {
         using var dialog = new SaveFileDialog
         {
-            Title = "Save tape",
-            Filter = "Text files (*.txt)|*.txt|All files (*.*)|*.*",
+            Title = _text["save.title"],
+            Filter = _text["save.filter"],
             FileName = $"tape-{DateTime.Now:yyyyMMdd-HHmmss}.txt"
         };
 
@@ -577,11 +584,11 @@ public sealed class MainForm : Form
         try
         {
             File.WriteAllText(dialog.FileName, BuildTapeText());
-            SetStatus($"Saved {Path.GetFileName(dialog.FileName)}");
+            SetStatus(string.Format(_text["status.saved"], Path.GetFileName(dialog.FileName)));
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
         {
-            MessageBox.Show(this, ex.Message, "Save tape", MessageBoxButtons.OK, MessageBoxIcon.Error);
+            MessageBox.Show(this, ex.Message, _text["save.title"], MessageBoxButtons.OK, MessageBoxIcon.Error);
         }
     }
 
@@ -589,12 +596,12 @@ public sealed class MainForm : Form
     {
         if (_engine.Lines.Count == 0)
         {
-            SetStatus("Nothing to copy");
+            SetStatus(_text["status.nothingToCopy"]);
             return;
         }
 
         Clipboard.SetText(BuildTapeText());
-        SetStatus("Tape copied");
+        SetStatus(_text["status.tapeCopied"]);
     }
 
     private string BuildTapeText()
@@ -610,22 +617,19 @@ public sealed class MainForm : Form
         }.Concat(lines).Concat(new[]
         {
             new string('-', 40),
-            $"Grand total: {CalcTapeEngine.Format(_engine.GrandTotal)}"
+            string.Format(_text["tape.grandTotal"], CalcTapeEngine.Format(_engine.GrandTotal))
         }));
     }
 
-    /// <summary>Text shown by Help &gt; About (kept public so the harness can assert it).</summary>
-    public static string AboutText =>
-        $"MyCalcTape {AppVersion}\nTape calculator with a running history.\n\n" +
-        "\u00a9 (2026) by adrian.barbosa@gmail.com\n" +
-        $".NET {Environment.Version} / WinForms";
+    /// <summary>Text shown by Help &gt; About, localized for the current language.</summary>
+    public string AboutText => string.Format(_text["about.body"], AppVersion, Environment.Version);
 
     private void ShowAbout()
     {
         MessageBox.Show(
             this,
             AboutText,
-            "About MyCalcTape",
+            _text["about.title"],
             MessageBoxButtons.OK,
             MessageBoxIcon.Information);
     }
@@ -635,6 +639,7 @@ public sealed class MainForm : Form
         using var dialog = new Form
         {
             Text = title,
+            Icon = AppIcon.Create(),
             FormBorderStyle = FormBorderStyle.FixedDialog,
             StartPosition = FormStartPosition.CenterParent,
             ClientSize = new Size(360, 110),
@@ -645,8 +650,8 @@ public sealed class MainForm : Form
 
         var input = new TextBox { Left = 12, Top = 34, Width = 336, MaxLength = 200 };
         var prompt = new Label { Text = label, Left = 12, Top = 12, AutoSize = true };
-        var ok = new Button { Text = "OK", DialogResult = DialogResult.OK, Left = 192, Top = 70, Width = 75 };
-        var cancel = new Button { Text = "Cancel", DialogResult = DialogResult.Cancel, Left = 273, Top = 70, Width = 75 };
+        var ok = new Button { Text = _text["dialog.ok"], DialogResult = DialogResult.OK, Left = 192, Top = 70, Width = 75 };
+        var cancel = new Button { Text = _text["dialog.cancel"], DialogResult = DialogResult.Cancel, Left = 273, Top = 70, Width = 75 };
 
         dialog.Controls.AddRange(new Control[] { prompt, input, ok, cancel });
         dialog.AcceptButton = ok;
@@ -735,8 +740,8 @@ public sealed class MainForm : Form
         _tape.EndUpdate();
         _grandTotalLabel.Text = $"GT: {CalcTapeEngine.Format(_engine.GrandTotal)}";
         SetStatus(_engine.PendingOperation is { } pending
-            ? $"Pending: {pending.Symbol()}"
-            : "Ready");
+            ? string.Format(_text["status.pending"], pending.Symbol())
+            : _text["status.ready"]);
     }
 
     private void SetStatus(string text) => _statusLabel.Text = text;

@@ -13,7 +13,7 @@ empilhadas em uma fita com duas colunas: expressão e resultado.
 | `Enter` / `=` | Calcular |
 | Botão `%` | Porcentagem do acumulador em `+` / `-`; nos demais, valor / 100 |
 | `±` | Inverter sinal |
-| `Backspace` | Apagar último dígito |
+| `Backspace` | Apagar último dígito; sem dígito digitado, apaga o operador pendente |
 | `Delete` | Limpar entrada (CE) |
 | `Esc` | Limpar tudo (C) |
 | `Ctrl+S` | Salvar fita em arquivo texto |
@@ -35,10 +35,15 @@ imediatamente — não existe botão OK/Aplicar:
 | Tema | Sistema (segue o Windows), Claro, Escuro |
 | Fita | Esquerda (ao lado do teclado) ou Topo |
 | Sempre visível | Mantém a janela sobre as demais |
-| Tamanho | Pequeno (calc 250×500), Médio (calc 300×600), Grande (calc 350×700) |
+| Tamanho | Pequeno (calc 250×500), Médio (calc 300×600, padrão), Grande (calc 350×700) |
+| Idioma | Automático (sistema) ou uma das 10 línguas: English, Português, Español, Français, Deutsch, Italiano, 日本語, 中文, Русский, 한국어 |
+| Falar resultados | Lê em voz alta os resultados de `=`, `Subtotal` e `GT` com a voz SAPI do Windows no idioma atual |
 
-As configurações ficam em JSON em `%APPDATA%\MyCalcTape\settings.json` e são recarregadas
-na próxima abertura. A janela e todas as cores mudam no momento em que a opção é alterada.
+As configurações ficam em um arquivo INI em `%APPDATA%\MyCalcTape\settings.ini` e são
+recarregadas na próxima abertura. Um `settings.json` antigo é importado automaticamente na
+primeira vez. A janela e todas as cores mudam no momento em que a opção é alterada. Com
+**Idioma = Automático** a interface segue o idioma do Windows e usa inglês quando ele não é
+uma das 10 línguas suportadas.
 
 ## Layout da janela
 
@@ -60,22 +65,26 @@ na próxima abertura. A janela e todas as cores mudam no momento em que a opçã
 - Cada operador pressionado grava uma linha na fita com o resultado parcial.
 - Operador pressionado após `=` continua a partir do resultado anterior (`4 * 5 = + 13 =` → `33`).
 - Operadores consecutivos substituem o pendente (`2 + * 3 =` → `6`), nunca gerando `**` ou `++`.
+- `Backspace` apaga o operador pendente quando nenhum operando foi digitado ainda (`12 +` → `12`);
+  depois disso, digitar um novo dígito inicia um valor novo. Com operando em digitação, apaga
+  primeiro os dígitos.
 - `=` repetido repete a última operação (`2 + 3 = =` → `8`).
 - Parênteses agrupam subexpressões e podem aninhar: `(2 + 3) * 4 =` → `20`, `2 * (3 + (4 * 5)) =` → `46`.
   Grupo aberto é fechado automaticamente pelo `=`; `2(3+4)` equivale a `2*(3+4)`.
 - O total geral soma o resultado de cada `=` concluído.
 - O visor mostra 2 casas decimais (arredondamento comercial); o motor mantém a precisão
   `decimal` internamente e formata apenas na exibição.
-- Divisão por zero exibe "Cannot divide by zero" e mantém a entrada atual.
+- Divisão por zero mantém a entrada atual e mostra a mensagem localizada (em português,
+  "Não é possível dividir por zero").
 
 ## Arquitetura
 
 | Caminho | Função |
 | --- | --- |
 | `src/CalcTape.Core` | `CalcTapeEngine` (máquina de estados + pilha de grupos) + registros `TapeLine`. Sem dependência de UI. Usa cultura invariante. |
-| `src/CalcTape.App` | UI WinForms (`MainForm`, `SettingsForm`, `AppSettings`; somente código, sem arquivos designer). Toda entrada passa por um único método `Execute(string tag)`. |
+| `src/CalcTape.App` | UI WinForms (`MainForm`, `SettingsForm`, `AppSettings`, `Localization`, `Speech`, `AppIcon`; somente código, sem arquivos designer). Toda entrada passa por um único método `Execute(string tag)`. |
 | `tests/CalcTape.Tests` | Asserções de console para o motor. |
-| `tests/CalcTape.UiTests` | Cria `MainForm` fora da tela, clica nos botões por `Name` (`Key_<tag>`) e valida fita/visor. |
+| `tests/CalcTape.UiTests` | Cria `MainForm` fora da tela, clica nos botões por `Name` (`Key_<tag>`) e valida fita/visor, configurações (INI), idiomas, ícone e layout. |
 
 ## Build e testes
 
@@ -111,6 +120,7 @@ build com sucesso.
 - Sem teclas de memória (M+, MR, ...).
 - A fita é perdida ao fechar o app; use Arquivo → Salvar fita.
 - Somente Windows (WinForms + apphost x64).
+- A fala precisa de uma voz SAPI do idioma instalada no Windows; sem ela, é ignorada silenciosamente.
 - Configurações por usuário do Windows (em `%APPDATA%`); não há modo portátil.
 
 ## Sobre

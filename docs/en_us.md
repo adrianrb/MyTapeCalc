@@ -13,7 +13,7 @@ running tape with two columns: expression and result.
 | `Enter` / `=` | Evaluate |
 | `%` button | Percent of the accumulator for `+` / `-`, otherwise value / 100 |
 | `±` | Toggle sign |
-| `Backspace` | Delete last digit |
+| `Backspace` | Delete last digit; with a pending operator and no operand, deletes the operator |
 | `Delete` | Clear entry (CE) |
 | `Esc` | Clear everything (C) |
 | `Ctrl+S` | Save tape to text file |
@@ -35,10 +35,15 @@ immediately — there is no OK/Apply step:
 | Theme | System (follows Windows), Light, Dark |
 | Tape | Left (side by side with the keypad) or Top |
 | Always visible | Keeps the window on top of other windows |
-| Size | Small (calc 250×500), Medium (calc 300×600), Large (calc 350×700) |
+| Size | Small (calc 250×500), Medium (calc 300×600, default), Large (calc 350×700) |
+| Language | Auto (system) or one of 10 languages: English, Português, Español, Français, Deutsch, Italiano, 日本語, 中文, Русский, 한국어 |
+| Speak results | Reads `=`, `Subtotal` and `GT` results aloud with the Windows SAPI voice of the current language |
 
-Settings are stored as JSON in `%APPDATA%\MyCalcTape\settings.json` and reloaded on the
-next start. The window and all colors update as soon as an option changes.
+Settings are stored as an INI file in `%APPDATA%\MyCalcTape\settings.ini` and reloaded on
+the next start. A legacy `settings.json` is imported automatically the first time. The
+window and all colors update as soon as an option changes. With **Language = Auto** the
+interface follows the Windows UI language and falls back to English when it is not one of
+the 10 supported languages.
 
 ## Window layout
 
@@ -57,22 +62,24 @@ next start. The window and all colors update as soon as an option changes.
 - Every operator press writes a tape line with the running result.
 - An operator pressed after `=` continues from the previous result (`4 * 5 = + 13 =` → `33`).
 - Consecutive operators replace the pending one (`2 + * 3 =` → `6`), never producing `**` or `++`.
+- `Backspace` deletes the pending operator when no operand has been typed yet (`12 +` → `12`),
+  then typing a new digit starts a fresh value; with an operand in progress it deletes digits first.
 - `=` repeated repeats the last operation (`2 + 3 = =` → `8`).
 - Parentheses group subexpressions and nest: `(2 + 3) * 4 =` → `20`, `2 * (3 + (4 * 5)) =` → `46`.
   A group left open is closed automatically by `=`; `2(3+4)` implies `2*(3+4)`.
 - Grand total sums the result of each completed `=`.
 - Display is fixed to 2 decimals (rounded half away from zero); the engine keeps the
   full `decimal` precision internally and formats only for display.
-- Division by zero shows "Cannot divide by zero" and keeps the current entry.
+- Division by zero keeps the current entry and shows the localized message ("Cannot divide by zero" in English).
 
 ## Architecture
 
 | Path | Purpose |
 | --- | --- |
 | `src/CalcTape.Core` | `CalcTapeEngine` (state machine + group stack) + `TapeLine` records. No UI/business coupling. Uses invariant culture. |
-| `src/CalcTape.App` | WinForms UI (`MainForm`, `SettingsForm`, `AppSettings`; code-only, no designer files). All input funnels through one `Execute(string tag)` method. |
+| `src/CalcTape.App` | WinForms UI (`MainForm`, `SettingsForm`, `AppSettings`, `Localization`, `Speech`, `AppIcon`; code-only, no designer files). All input funnels through one `Execute(string tag)` method. |
 | `tests/CalcTape.Tests` | Console assertions against the engine. |
-| `tests/CalcTape.UiTests` | Builds `MainForm` off-screen, clicks keypad buttons by `Name` (`Key_<tag>`), asserts tape/display. |
+| `tests/CalcTape.UiTests` | Builds `MainForm` off-screen, clicks keypad buttons by `Name` (`Key_<tag>`), asserts tape/display, settings (INI), languages, icon and layout. |
 
 ## Build and test
 
@@ -109,6 +116,7 @@ build.
 - No memory keys (M+, MR, ...) yet.
 - Tape resets when the app closes; use File → Save tape to keep it.
 - Windows only (WinForms + x64 apphost).
+- Spoken results need a SAPI voice for the language installed on Windows; when absent, speech is silently skipped.
 - Settings are per Windows user (stored under `%APPDATA%`); there is no portable mode.
 
 ## About

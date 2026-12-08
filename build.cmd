@@ -12,7 +12,9 @@ dotnet build MyCalcTape.sln -c Release --nologo || exit /b 1
 echo == Core tests ==
 dotnet run --project tests\CalcTape.Tests -c Release --no-build || exit /b 1
 echo == UI tests ==
-tests\CalcTape.UiTests\bin\Release\net8.0-windows\win-x64\CalcTape.UiTests.exe || exit /b 1
+set "UI_EXE=tests\CalcTape.UiTests\bin\x64\Release\net8.0-windows\win-x64\CalcTape.UiTests.exe"
+if not exist "%UI_EXE%" set "UI_EXE=tests\CalcTape.UiTests\bin\Release\net8.0-windows\win-x64\CalcTape.UiTests.exe"
+"%UI_EXE%" || exit /b 1
 
 echo == Publish win-x64 (self-contained, single file) ==
 if exist dist\win-x64 rmdir /s /q dist\win-x64

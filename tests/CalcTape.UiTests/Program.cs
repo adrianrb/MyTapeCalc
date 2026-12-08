@@ -11,7 +11,7 @@ internal static class Program
     [STAThread]
     private static int Main()
     {
-        using var form = new MainForm();
+        using var form = new MainForm(new AppSettings { Language = AppLanguage.English, Size = UiSize.Medium });
 
         VersionInTitle(form);
         AddTwoNumbers(form);
@@ -23,6 +23,7 @@ internal static class Program
         ChainAfterEquals(form);
         ExpressionLabelHasSingleOperator(form);
         ConsecutiveOperators(form);
+        BackspaceOperator(form);
         KeyboardMultiply(form);
         KeyboardComma(form);
         ParenthesesButtons(form);
@@ -34,11 +35,13 @@ internal static class Program
         TapeOnTopApplied();
         LightThemeApplied();
         LiveSettingsApply();
+        LanguageApplied();
+        FormIcon(form);
         MaximizeDisabled(form);
         CalcRatioAfterResize();
         MinimumSizes();
         SettingsMenuEntry(form);
-        AboutText();
+        AboutText(form);
 
         Console.WriteLine();
         Console.WriteLine($"{_passed} passed, {_failed} failed");
@@ -168,6 +171,26 @@ internal static class Program
         AssertNoDuplicateOperators(form);
     }
 
+    private static void BackspaceOperator(MainForm form)
+    {
+        Click(form, "clear");
+        ClickDigits(form, "12");
+        Click(form, "add");
+        Assert("pending operator status", "Pending: +", Status(form, "StatusLabel"));
+        Assert("operator line recorded", "12 +", List(form).Items[^1].Text);
+
+        Click(form, "back");
+
+        Assert("backspace removes pending operator", "12", List(form).Items[^1].Text);
+        Assert("backspace clears pending status", "Ready", Status(form, "StatusLabel"));
+        Assert("backspace keeps value", "12.00", Text(form, "Display"));
+        Assert("backspace keeps expression", "12", Text(form, "ExpressionLabel"));
+
+        Click(form, "3");
+        Click(form, "equals");
+        Assert("digit after removed operator starts a new value", "3.00", Text(form, "Display"));
+    }
+
     private static void KeyboardMultiply(MainForm form)
     {
         Click(form, "clear");
@@ -256,46 +279,67 @@ internal static class Program
 
     private static void SettingsPersistence()
     {
-        string path = Path.Combine(Path.GetTempPath(), "mycalctape-settings-" + Guid.NewGuid().ToString("N") + ".json");
+        string path = Path.Combine(Path.GetTempPath(), "mycalctape-settings-" + Guid.NewGuid().ToString("N") + ".ini");
+        string legacy = Path.ChangeExtension(path, ".json");
 
         try
         {
             var saved = new AppSettings
             {
+                Language = AppLanguage.Japanese,
                 Theme = AppTheme.Dark,
                 Tape = TapePlacement.Top,
                 AlwaysVisible = true,
-                Size = UiSize.Small
+                Size = UiSize.Small,
+                SpeakResults = true
             };
             saved.Save(path);
 
             Assert("settings file written", true, File.Exists(path));
+            string text = File.ReadAllText(path);
+            Assert("settings use ini sections", true, text.Contains("[General]"));
+            Assert("settings store enums by name", true, text.Contains("Language=Japanese"));
+            Assert("settings store size", true, text.Contains("Size=Small"));
 
             AppSettings loaded = AppSettings.Load(path);
+            Assert("language persisted", AppLanguage.Japanese, loaded.Language);
             Assert("theme persisted", AppTheme.Dark, loaded.Theme);
             Assert("tape persisted", TapePlacement.Top, loaded.Tape);
             Assert("always visible persisted", true, loaded.AlwaysVisible);
             Assert("size persisted", UiSize.Small, loaded.Size);
+            Assert("speech persisted", true, loaded.SpeakResults);
 
             AppSettings missing = AppSettings.Load(path + ".missing");
             Assert("missing file uses defaults", AppTheme.System, missing.Theme);
+            Assert("default language is auto", AppLanguage.Auto, missing.Language);
             Assert("default tape is left", TapePlacement.Left, missing.Tape);
-            Assert("default size is large", UiSize.Large, missing.Size);
+            Assert("default size is medium", UiSize.Medium, missing.Size);
+            Assert("speech defaults to off", false, missing.SpeakResults);
+
+            File.WriteAllText(legacy, "{\n  \"Theme\": \"Dark\",\n  \"Tape\": \"Top\",\n  \"AlwaysVisible\": true,\n  \"Size\": \"Large\"\n}");
+            File.Delete(path);
+            AppSettings migrated = AppSettings.Load(path);
+            Assert("legacy json theme migrated", AppTheme.Dark, migrated.Theme);
+            Assert("legacy json tape migrated", TapePlacement.Top, migrated.Tape);
+            Assert("legacy json size migrated", UiSize.Large, migrated.Size);
+            Assert("legacy json always visible migrated", true, migrated.AlwaysVisible);
         }
         finally
         {
             File.Delete(path);
+            File.Delete(legacy);
         }
     }
 
     private static void SettingsDialog()
     {
-        string path = Path.Combine(Path.GetTempPath(), "mycalctape-settings-" + Guid.NewGuid().ToString("N") + ".json");
+        string path = Path.Combine(Path.GetTempPath(), "mycalctape-settings-" + Guid.NewGuid().ToString("N") + ".ini");
 
         try
         {
             var settings = new AppSettings
             {
+                Language = AppLanguage.English,
                 Theme = AppTheme.System,
                 Tape = TapePlacement.Left,
                 Size = UiSize.Large
@@ -303,10 +347,13 @@ internal static class Program
 
             int changes = 0;
             using var dialog = new SettingsForm(settings, () => changes++, path);
+            var language = Find<ComboBox>(dialog, "Language")
+                ?? throw new InvalidOperationException("Language not found");
 
             Assert("dialog theme system checked", true, Radio(dialog, "Theme_System").Checked);
             Assert("dialog tape left checked", true, Radio(dialog, "Tape_Left").Checked);
             Assert("dialog size large checked", true, Radio(dialog, "Size_Large").Checked);
+            Assert("dialog language english selected", AppLanguage.English, Localization.Choices[language.SelectedIndex]);
             Assert("loading does not save", 0, changes);
 
             Radio(dialog, "Theme_Dark").Checked = true;
@@ -323,8 +370,28 @@ internal static class Program
             always.Checked = true;
             Assert("dialog applies always visible", true, settings.AlwaysVisible);
 
-            Assert("dialog change callback count", 4, changes);
+            var speak = Find<CheckBox>(dialog, "SpeakResults")
+                ?? throw new InvalidOperationException("SpeakResults not found");
+            speak.Checked = true;
+            Assert("dialog applies speak results", true, settings.SpeakResults);
+
+            int spanish = 0;
+            for (int i = 0; i < Localization.Choices.Count; i++)
+            {
+                if (Localization.Choices[i] == AppLanguage.Spanish)
+                {
+                    spanish = i;
+                    break;
+                }
+            }
+
+            language.SelectedIndex = spanish;
+            Assert("dialog applies language", AppLanguage.Spanish, settings.Language);
+            Assert("dialog relocalizes itself", "Configuración", dialog.Text);
+
+            Assert("dialog change callback count", 6, changes);
             Assert("dialog auto saved", true, File.Exists(path));
+            Assert("dialog saves ini", true, File.ReadAllText(path).Contains("[General]"));
         }
         finally
         {
@@ -400,6 +467,32 @@ internal static class Program
         Assert("live apply keeps display", true, Find<TextBox>(form, "Display") is not null);
     }
 
+    private static void LanguageApplied()
+    {
+        Assert("ten languages supported", 10, Localization.Languages.Count);
+
+        using var form = new MainForm(new AppSettings { Language = AppLanguage.Spanish, Size = UiSize.Medium });
+
+        Assert("spanish tape title", "Cinta", Part(form, "TapePanel").Text);
+        Assert("spanish expression header", "Expresión", List(form).Columns[0].Text);
+        Assert("spanish result header", "Resultado", List(form).Columns[1].Text);
+        Assert("spanish status ready", "Listo", Status(form, "StatusLabel"));
+        Assert("spanish memo button", "Memo", Text(form, "Key_memo"));
+        Assert("spanish subtotal button", "Subtotal", Text(form, "Key_subtotal"));
+
+        MenuStrip menu = form.MainMenuStrip ?? throw new InvalidOperationException("MainMenuStrip not found");
+        ToolStripMenuItem? settings = FindMenuItem(menu.Items, "MenuSettings");
+        Assert("spanish settings menu", true, settings?.Text?.Contains("Configuraci", StringComparison.Ordinal) == true);
+    }
+
+    private static void FormIcon(MainForm form)
+    {
+        Assert("main form has an icon", true, form.Icon is not null);
+
+        using var dialog = new SettingsForm(new AppSettings { Language = AppLanguage.English }, () => { });
+        Assert("settings form has an icon", true, dialog.Icon is not null);
+    }
+
     private static void MaximizeDisabled(MainForm form)
     {
         Assert("maximize button disabled", false, form.MaximizeBox);
@@ -440,30 +533,30 @@ internal static class Program
     private static void SettingsMenuEntry(MainForm form)
     {
         MenuStrip menu = form.MainMenuStrip ?? throw new InvalidOperationException("MainMenuStrip not found");
-        ToolStripMenuItem? settings = FindMenuItem(menu.Items, "Settings...");
-        ToolStripMenuItem? about = FindMenuItem(menu.Items, "About");
+        ToolStripMenuItem? settings = FindMenuItem(menu.Items, "MenuSettings");
+        ToolStripMenuItem? about = FindMenuItem(menu.Items, "MenuAbout");
 
         Assert("settings menu item", true, settings is not null);
         Assert("settings menu shortcut", Keys.Control | Keys.Oemcomma, settings?.ShortcutKeys);
         Assert("about menu item", true, about is not null);
     }
 
-    private static void AboutText()
+    private static void AboutText(MainForm form)
     {
-        Assert("about shows copyright", true, MainForm.AboutText.Contains("(2026) by adrian.barbosa@gmail.com"));
-        Assert("about shows product", true, MainForm.AboutText.StartsWith("MyCalcTape 1.0.0", StringComparison.Ordinal));
+        Assert("about shows copyright", true, form.AboutText.Contains("(2026) by adrian.barbosa@gmail.com"));
+        Assert("about shows product", true, form.AboutText.StartsWith("MyCalcTape ", StringComparison.Ordinal));
     }
 
-    private static ToolStripMenuItem? FindMenuItem(ToolStripItemCollection items, string text)
+    private static ToolStripMenuItem? FindMenuItem(ToolStripItemCollection items, string name)
     {
         foreach (ToolStripItem item in items)
         {
             if (item is ToolStripMenuItem menuItem)
             {
-                if (menuItem.Text?.EndsWith(text, StringComparison.Ordinal) == true)
+                if (menuItem.Name == name)
                     return menuItem;
 
-                var nested = FindMenuItem(menuItem.DropDownItems, text);
+                var nested = FindMenuItem(menuItem.DropDownItems, name);
                 if (nested is not null)
                     return nested;
             }

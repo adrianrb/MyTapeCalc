@@ -26,7 +26,11 @@ echo "== Build MyCalcTape $version (win-x64) =="
 echo "== Core tests =="
 "$dotnet_cmd" run --project tests/CalcTape.Tests -c Release --no-build
 echo "== UI tests =="
-./tests/CalcTape.UiTests/bin/Release/net8.0-windows/win-x64/CalcTape.UiTests.exe
+ui_exe="tests/CalcTape.UiTests/bin/x64/Release/net8.0-windows/win-x64/CalcTape.UiTests.exe"
+if [[ ! -f "$ui_exe" ]]; then
+  ui_exe="tests/CalcTape.UiTests/bin/Release/net8.0-windows/win-x64/CalcTape.UiTests.exe"
+fi
+./"$ui_exe"
 
 echo "== Publish win-x64 (self-contained, single file) =="
 rm -rf dist/win-x64

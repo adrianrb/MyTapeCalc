@@ -1,5 +1,4 @@
-using System.Text.Json;
-using System.Text.Json.Serialization;
+using System.Text;
 
 namespace CalcTape.App;
 
@@ -23,13 +22,13 @@ public enum UiSize
     Large
 }
 
+/// <summary>
+/// Application preferences. They are stored as an INI file in
+/// <c>%APPDATA%\MyCalcTape\settings.ini</c> and restored on startup.
+/// </summary>
 public sealed class AppSettings
 {
-    private static readonly JsonSerializerOptions SerializerOptions = new()
-    {
-        WriteIndented = true,
-        Converters = { new JsonStringEnumConverter() }
-    };
+    public AppLanguage Language { get; set; } = AppLanguage.Auto;
 
     public AppTheme Theme { get; set; } = AppTheme.System;
 
@@ -37,12 +36,14 @@ public sealed class AppSettings
 
     public bool AlwaysVisible { get; set; }
 
-    public UiSize Size { get; set; } = UiSize.Large;
+    public UiSize Size { get; set; } = UiSize.Medium;
+
+    public bool SpeakResults { get; set; }
 
     public static string DefaultPath => Path.Combine(
         Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData),
         "MyCalcTape",
-        "settings.json");
+        "settings.ini");
 
     public static AppSettings Load(string? path = null)
     {
@@ -50,13 +51,17 @@ public sealed class AppSettings
 
         try
         {
-            if (!File.Exists(path))
-                return new AppSettings();
+            if (File.Exists(path))
+                return FromIni(File.ReadAllLines(path));
 
-            return JsonSerializer.Deserialize<AppSettings>(File.ReadAllText(path), SerializerOptions)
-                   ?? new AppSettings();
+            // Upgrade path: an older build stored the same options as JSON.
+            string legacy = Path.ChangeExtension(path, ".json");
+            if (!string.Equals(legacy, path, StringComparison.OrdinalIgnoreCase) && File.Exists(legacy))
+                return LegacyJson.Load(legacy);
+
+            return new AppSettings();
         }
-        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or JsonException)
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or FormatException)
         {
             return new AppSettings();
         }
@@ -72,11 +77,173 @@ public sealed class AppSettings
             if (!string.IsNullOrEmpty(directory))
                 Directory.CreateDirectory(directory);
 
-            File.WriteAllText(path, JsonSerializer.Serialize(this, SerializerOptions));
+            File.WriteAllText(path, ToIni(), new UTF8Encoding(encoderShouldEmitUTF8Identifier: false));
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
         {
             // Settings are best-effort: never break the calculator because of the file.
+        }
+    }
+
+    private string ToIni()
+    {
+        var builder = new StringBuilder();
+        builder.AppendLine("; MyCalcTape settings");
+        builder.AppendLine("[General]");
+        builder.AppendLine($"Language={Language}");
+        builder.AppendLine($"Theme={Theme}");
+        builder.AppendLine($"Tape={Tape}");
+        builder.AppendLine($"AlwaysVisible={AlwaysVisible}");
+        builder.AppendLine($"Size={Size}");
+        builder.AppendLine($"SpeakResults={SpeakResults}");
+        return builder.ToString();
+    }
+
+    private static AppSettings FromIni(IEnumerable<string> lines)
+    {
+        var settings = new AppSettings();
+        var values = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
+
+        foreach (string raw in lines)
+        {
+            string line = raw.Trim();
+            if (line.Length == 0 || line.StartsWith(';') || line.StartsWith('#'))
+                continue;
+            if (line.StartsWith('[') && line.EndsWith(']'))
+                continue;
+
+            int equals = line.IndexOf('=');
+            if (equals <= 0)
+                continue;
+
+            values[line[..equals].Trim()] = line[(equals + 1)..].Trim();
+        }
+
+        if (TryEnum(values, "Language", out AppLanguage language))
+            settings.Language = language;
+        if (TryEnum(values, "Theme", out AppTheme theme))
+            settings.Theme = theme;
+        if (TryEnum(values, "Tape", out TapePlacement tape))
+            settings.Tape = tape;
+        if (TryEnum(values, "Size", out UiSize size))
+            settings.Size = size;
+        if (TryBool(values, "AlwaysVisible", out bool alwaysVisible))
+            settings.AlwaysVisible = alwaysVisible;
+        if (TryBool(values, "SpeakResults", out bool speak))
+            settings.SpeakResults = speak;
+
+        return settings;
+    }
+
+    private static bool TryEnum<TEnum>(Dictionary<string, string> values, string key, out TEnum result)
+        where TEnum : struct, Enum
+    {
+        result = default;
+        return values.TryGetValue(key, out string? raw) &&
+               Enum.TryParse(raw, ignoreCase: true, out result) &&
+               Enum.IsDefined(result);
+    }
+
+    private static bool TryBool(Dictionary<string, string> values, string key, out bool result)
+    {
+        result = false;
+        if (!values.TryGetValue(key, out string? raw))
+            return false;
+
+        if (bool.TryParse(raw, out result))
+            return true;
+
+        if (raw == "1" || raw.Equals("yes", StringComparison.OrdinalIgnoreCase))
+        {
+            result = true;
+            return true;
+        }
+
+        if (raw == "0" || raw.Equals("no", StringComparison.OrdinalIgnoreCase))
+        {
+            result = false;
+            return true;
+        }
+
+        return false;
+    }
+
+    /// <summary>Minimal reader for the JSON file written by versions up to 1.0.1.</summary>
+    private static class LegacyJson
+    {
+        public static AppSettings Load(string path)
+        {
+            var settings = new AppSettings();
+            string json = File.ReadAllText(path);
+
+            if (TryString(json, "Language", out string? language) &&
+                Enum.TryParse(language, ignoreCase: true, out AppLanguage parsedLanguage) &&
+                Enum.IsDefined(parsedLanguage))
+            {
+                settings.Language = parsedLanguage;
+            }
+
+            if (TryString(json, "Theme", out string? theme) &&
+                Enum.TryParse(theme, ignoreCase: true, out AppTheme parsedTheme) &&
+                Enum.IsDefined(parsedTheme))
+            {
+                settings.Theme = parsedTheme;
+            }
+
+            if (TryString(json, "Tape", out string? tape) &&
+                Enum.TryParse(tape, ignoreCase: true, out TapePlacement parsedTape) &&
+                Enum.IsDefined(parsedTape))
+            {
+                settings.Tape = parsedTape;
+            }
+
+            if (TryString(json, "Size", out string? size) &&
+                Enum.TryParse(size, ignoreCase: true, out UiSize parsedSize) &&
+                Enum.IsDefined(parsedSize))
+            {
+                settings.Size = parsedSize;
+            }
+
+            if (TryString(json, "AlwaysVisible", out string? alwaysVisible))
+                settings.AlwaysVisible = bool.TryParse(alwaysVisible, out bool parsedAlways) && parsedAlways;
+
+            if (TryString(json, "SpeakResults", out string? speak))
+                settings.SpeakResults = bool.TryParse(speak, out bool parsedSpeak) && parsedSpeak;
+
+            return settings;
+        }
+
+        private static bool TryString(string json, string key, out string? value)
+        {
+            value = null;
+            int index = json.IndexOf($"\"{key}\"", StringComparison.OrdinalIgnoreCase);
+            if (index < 0)
+                return false;
+
+            int colon = json.IndexOf(':', index);
+            if (colon < 0)
+                return false;
+
+            int start = colon + 1;
+            while (start < json.Length && char.IsWhiteSpace(json[start]))
+                start++;
+
+            if (start < json.Length && json[start] == '"')
+            {
+                int end = json.IndexOf('"', start + 1);
+                if (end < 0)
+                    return false;
+
+                value = json[(start + 1)..end];
+                return true;
+            }
+
+            int stop = start;
+            while (stop < json.Length && json[stop] != ',' && json[stop] != '}' && json[stop] != '\n' && json[stop] != '\r')
+                stop++;
+
+            value = json[start..stop].Trim().Trim('"');
+            return value.Length > 0;
         }
     }
 }

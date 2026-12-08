@@ -17,6 +17,7 @@ internal static class Program
         GrandTotal();
         TapeLines();
         InputGuards();
+        BackspaceOperator();
         Scenarios();
         Parentheses();
         ExpressionInvariants();
@@ -195,6 +196,42 @@ internal static class Program
 
         Equal("format keeps two decimals", "3.50", CalcTapeEngine.Format(3.5m));
         Equal("format rounds to two decimals", "0.13", CalcTapeEngine.Format(0.125m));
+    }
+
+    private static void BackspaceOperator()
+    {
+        var e = new CalcTapeEngine();
+        Type(e, "12");
+        e.PressOperator(TapeOperation.Add);
+        Equal("pending operator recorded", TapeOperation.Add, e.PendingOperation);
+        Equal("expression before backspace", "12 +", e.Expression);
+
+        e.Backspace();
+        Equal("pending operator removed", null, e.PendingOperation);
+        Equal("operator removed from expression", "12", e.Expression);
+        Equal("operator removed from tape", "12", e.Lines[^1].Expression);
+        Equal("value kept after operator backspace", 12m, e.Accumulator);
+
+        // A chained operator is removed the same way.
+        var chain = new CalcTapeEngine();
+        Type(chain, "5");
+        chain.PressOperator(TapeOperation.Add);
+        Type(chain, "3");
+        chain.PressOperator(TapeOperation.Multiply);
+        Equal("chain expression before backspace", "5 + 3 *", chain.Expression);
+        chain.Backspace();
+        Equal("chain operator removed", "5 + 3", chain.Expression);
+        Equal("chain pending cleared", null, chain.PendingOperation);
+        Equal("chain tape keeps result", "5 + 3", chain.Lines[^1].Expression);
+
+        // With an operand being typed, Backspace still removes digits first.
+        var typed = new CalcTapeEngine();
+        Type(typed, "12");
+        typed.PressOperator(TapeOperation.Add);
+        Type(typed, "34");
+        typed.Backspace();
+        Equal("digit backspace with pending operator", "3", typed.Display);
+        Equal("pending operator survives digit backspace", TapeOperation.Add, typed.PendingOperation);
     }
 
     private static void Scenarios()

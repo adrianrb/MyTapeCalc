@@ -10,7 +10,11 @@
     <PlatformTarget>x64</PlatformTarget>
     <RuntimeIdentifier>win-x64</RuntimeIdentifier>
     <SelfContained>false</SelfContained>
+    <ApplicationIcon>app.ico</ApplicationIcon>
   </PropertyGroup>
+  <ItemGroup>
+    <EmbeddedResource Include="app.ico" LogicalName="CalcTape.App.app.ico" />
+  </ItemGroup>
   <ItemGroup>
     <ProjectReference Include="..\CalcTape.Core\CalcTape.Core.csproj" />
   </ItemGroup>
