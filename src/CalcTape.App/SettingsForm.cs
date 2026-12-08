@@ -45,21 +45,21 @@ public sealed class SettingsForm : Form
         AddTapeRadio(tape, "Tape_Left", "settings.left", 14, 24, TapePlacement.Left);
         AddTapeRadio(tape, "Tape_Top", "settings.top", 14, 48, TapePlacement.Top);
 
+        var size = MakeGroup("settings.size", 12, 184, 336, 96);
+        AddSizeRadio(size, "Size_Small", "settings.small", 14, 24, UiSize.Small);
+        AddSizeRadio(size, "Size_Medium", "settings.medium", 14, 48, UiSize.Medium);
+        AddSizeRadio(size, "Size_Large", "settings.large", 14, 72, UiSize.Large);
+
         var always = new CheckBox
         {
             Name = "AlwaysVisible",
             Left = 180,
-            Top = 140,
+            Top = 112,
             Width = 168,
             Height = 24
         };
         Register(always, "settings.alwaysVisible");
         always.CheckedChanged += (_, _) => Update(s => s.AlwaysVisible = always.Checked);
-
-        var size = MakeGroup("settings.size", 12, 200, 336, 96);
-        AddSizeRadio(size, "Size_Small", "settings.small", 14, 24, UiSize.Small);
-        AddSizeRadio(size, "Size_Medium", "settings.medium", 14, 48, UiSize.Medium);
-        AddSizeRadio(size, "Size_Large", "settings.large", 14, 72, UiSize.Large);
 
         var language = MakeGroup("settings.language", 12, 304, 336, 64);
         _language = new ComboBox

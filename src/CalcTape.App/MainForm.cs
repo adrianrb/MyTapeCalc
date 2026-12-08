@@ -52,7 +52,11 @@ public sealed class MainForm : Form
     public AppSettings Settings => _settings;
 
     /// <summary>Recreates the UI from the current settings (theme, tape placement, size).</summary>
-    public void ApplySettings() => BuildUi();
+    public void ApplySettings()
+    {
+        BuildUi();
+        UpdateMinimumSize();
+    }
 
     private void BuildUi()
     {
