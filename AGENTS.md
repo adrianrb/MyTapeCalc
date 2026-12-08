@@ -19,6 +19,7 @@ C# WinForms tape calculator (CalcTape-style), .NET 8, Windows x64. Solution `MyC
 ## Behavior rules (intentional — don't "fix" without the user asking)
 - Evaluation is **left-to-right / immediate execution**: `2+3*4=` → 20. No precedence; parentheses (`OpenParenthesis`/`CloseParenthesis`, group stack) are the only grouping.
 - Parentheses: `=` auto-closes open groups; `2(3+4)` implies multiplication; incomplete groups (`(2+`) make `CloseParenthesis` return false.
+- Window layout: calc area always 1:2 (min 250×500), tape min 300×calcH (left) or calcW×150 (top); Maximize disabled (`MaximizeBox=false` + `SC_MAXIMIZE` ignored). Layout is manual in `MainForm.LayoutBody` (no TableLayoutPanel percentages).
 - Display uses 2 decimals (`CalcTapeEngine.Format`, round half away from zero); the engine keeps full `decimal` precision.
 - `=` repeats the last operation; grand total sums each completed `=`.
 - Division by zero must not crash: status says "Cannot divide by zero".

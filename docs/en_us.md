@@ -35,10 +35,20 @@ immediately — there is no OK/Apply step:
 | Theme | System (follows Windows), Light, Dark |
 | Tape | Left (side by side with the keypad) or Top |
 | Always visible | Keeps the window on top of other windows |
-| Size | Small (820×560), Medium (940×640), Large (1120×760) |
+| Size | Small (calc 250×500), Medium (calc 300×600), Large (calc 350×700) |
 
 Settings are stored as JSON in `%APPDATA%\MyCalcTape\settings.json` and reloaded on the
 next start. The window and all colors update as soon as an option changes.
+
+## Window layout
+
+- The calculator area always keeps a **1:2 width:height ratio**, no matter how the window
+  is resized. Its minimum size is **250×500**.
+- Tape on the **left**: minimum **300 × calculator height** (extra window width goes to the tape).
+- Tape on **top**: minimum **calculator width × 150** (extra window height goes to the calculator).
+- **Maximize is disabled** (`MaximizeBox = false` and the `SC_MAXIMIZE` command is ignored).
+  The window can still be resized and minimized.
+- The minimum window size is derived from those values plus the menu, status bar and margins.
 
 ## Semantics
 

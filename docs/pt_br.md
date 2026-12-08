@@ -35,10 +35,23 @@ imediatamente — não existe botão OK/Aplicar:
 | Tema | Sistema (segue o Windows), Claro, Escuro |
 | Fita | Esquerda (ao lado do teclado) ou Topo |
 | Sempre visível | Mantém a janela sobre as demais |
-| Tamanho | Pequeno (820×560), Médio (940×640), Grande (1120×760) |
+| Tamanho | Pequeno (calc 250×500), Médio (calc 300×600), Grande (calc 350×700) |
 
 As configurações ficam em JSON em `%APPDATA%\MyCalcTape\settings.json` e são recarregadas
 na próxima abertura. A janela e todas as cores mudam no momento em que a opção é alterada.
+
+## Layout da janela
+
+- A área da calculadora mantém **sempre a proporção 1:2** (largura:altura), independente do
+  redimensionamento. O tamanho mínimo é **250×500**.
+- Fita à **esquerda**: mínimo **300 × altura da calculadora** (a largura extra da janela vai
+  para a fita).
+- Fita no **topo**: mínimo **largura da calculadora × 150** (a altura extra vai para a
+  calculadora).
+- **Maximizar está desabilitado** (`MaximizeBox = false` e o comando `SC_MAXIMIZE` é
+  ignorado). A janela continua redimensionável e minimizável.
+- O tamanho mínimo da janela é calculado a partir desses valores mais menu, barra de status e
+  margens.
 
 ## Semântica
 

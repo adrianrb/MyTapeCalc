@@ -34,6 +34,9 @@ internal static class Program
         TapeOnTopApplied();
         LightThemeApplied();
         LiveSettingsApply();
+        MaximizeDisabled(form);
+        CalcRatioAfterResize();
+        MinimumSizes();
         SettingsMenuEntry(form);
         AboutText();
 
@@ -340,13 +343,15 @@ internal static class Program
         };
 
         using var form = new MainForm(settings);
+        Control keypad = Part(form, "KeypadPanel");
+        Control tape = Part(form, "TapePanel");
 
         Assert("dark theme background", true, form.BackColor.GetBrightness() < 0.35f);
         Assert("always visible applied", true, form.TopMost);
-        Assert("small size width", 820, form.ClientSize.Width);
-        Assert("small size height", 560, form.ClientSize.Height);
-        Assert("small display font scales down", true,
-            (Find<TextBox>(form, "Display")?.Font.Size ?? 0f) < 26f);
+        Assert("small calculator width", 250, keypad.Width);
+        Assert("small calculator height", 500, keypad.Height);
+        Assert("small tape is 150 tall", 150, tape.Height);
+        Assert("small tape at least calculator width", true, tape.Width >= keypad.Width);
     }
 
     private static void TapeOnTopApplied()
@@ -354,15 +359,14 @@ internal static class Program
         var settings = new AppSettings { Theme = AppTheme.Light, Tape = TapePlacement.Top, Size = UiSize.Medium };
         using var form = new MainForm(settings);
 
-        var root = Find<TableLayoutPanel>(form, "RootLayout")
-            ?? throw new InvalidOperationException("RootLayout not found");
+        Control keypad = Part(form, "KeypadPanel");
+        Control tape = Part(form, "TapePanel");
 
-        Assert("tape top row count", 2, root.RowCount);
-        Assert("tape top column count", 1, root.ColumnCount);
-        Assert("tape in first row", "Tape", root.GetControlFromPosition(0, 0)?.Text);
-        Assert("keypad in second row", true,
-            Find<Button>(root.GetControlFromPosition(0, 1) ?? root, "Key_7") is not null);
-        Assert("medium size width", 940, form.ClientSize.Width);
+        Assert("top calculator width", 300, keypad.Width);
+        Assert("top calculator height", 600, keypad.Height);
+        Assert("top tape height", 150, tape.Height);
+        Assert("top tape above calculator", true, tape.Top + tape.Height <= keypad.Top);
+        Assert("top tape matches calculator width", keypad.Width, tape.Width);
     }
 
     private static void LightThemeApplied()
@@ -370,30 +374,68 @@ internal static class Program
         var settings = new AppSettings { Theme = AppTheme.Light, Tape = TapePlacement.Left, Size = UiSize.Large };
         using var form = new MainForm(settings);
 
-        var root = Find<TableLayoutPanel>(form, "RootLayout")
-            ?? throw new InvalidOperationException("RootLayout not found");
+        Control keypad = Part(form, "KeypadPanel");
+        Control tape = Part(form, "TapePanel");
 
         Assert("light theme background", true, form.BackColor.GetBrightness() > 0.9f);
-        Assert("tape left column count", 2, root.ColumnCount);
-        Assert("tape left row count", 1, root.RowCount);
-        Assert("tape in first column", "Tape", root.GetControlFromPosition(0, 0)?.Text);
-        Assert("large size width", 1120, form.ClientSize.Width);
-        Assert("large size height", 760, form.ClientSize.Height);
+        Assert("left calculator width", 350, keypad.Width);
+        Assert("left calculator height", 700, keypad.Height);
+        Assert("left tape width", 300, tape.Width);
+        Assert("left tape matches calculator height", keypad.Height, tape.Height);
+        Assert("left tape before calculator", true, tape.Left + tape.Width <= keypad.Left);
     }
 
     private static void LiveSettingsApply()
     {
         using var form = new MainForm(new AppSettings { Theme = AppTheme.Light, Size = UiSize.Small });
-        Assert("initial small width", 820, form.ClientSize.Width);
+        Assert("initial small width", 250, Part(form, "KeypadPanel").Width);
 
         form.Settings.Theme = AppTheme.Dark;
         form.Settings.Size = UiSize.Large;
         form.ApplySettings();
 
-        Assert("live apply large width", 1120, form.ClientSize.Width);
+        Assert("live apply large width", 350, Part(form, "KeypadPanel").Width);
+        Assert("live apply large height", 700, Part(form, "KeypadPanel").Height);
         Assert("live apply dark theme", true, form.BackColor.GetBrightness() < 0.35f);
         Assert("live apply keeps display", true, Find<TextBox>(form, "Display") is not null);
     }
+
+    private static void MaximizeDisabled(MainForm form)
+    {
+        Assert("maximize button disabled", false, form.MaximizeBox);
+    }
+
+    private static void CalcRatioAfterResize()
+    {
+        using var form = new MainForm(new AppSettings { Theme = AppTheme.Light, Tape = TapePlacement.Left, Size = UiSize.Small });
+
+        form.ClientSize = new Size(form.ClientSize.Width, form.ClientSize.Height + 120);
+        form.PerformLayout();
+
+        Control keypad = Part(form, "KeypadPanel");
+        Assert("calculator stays 1:2 after resize", keypad.Width * 2, keypad.Height);
+        Assert("left tape still at least 300 wide", true, Part(form, "TapePanel").Width >= 300);
+    }
+
+    private static void MinimumSizes()
+    {
+        using (var left = new MainForm(new AppSettings { Tape = TapePlacement.Left }))
+        {
+            _ = left.Handle;
+            Assert("left minimum width includes tape and calculator", true, left.MinimumSize.Width >= 574);
+            Assert("left minimum height fits 500 calculator", true, left.MinimumSize.Height >= 516);
+        }
+
+        using (var top = new MainForm(new AppSettings { Tape = TapePlacement.Top }))
+        {
+            _ = top.Handle;
+            Assert("top minimum width fits 250 calculator", true, top.MinimumSize.Width >= 266);
+            Assert("top minimum height includes tape and calculator", true, top.MinimumSize.Height >= 674);
+        }
+    }
+
+    private static Control Part(MainForm form, string name)
+        => Find<Control>(form, name) ?? throw new InvalidOperationException($"{name} not found");
 
     private static void SettingsMenuEntry(MainForm form)
     {

@@ -10,11 +10,24 @@ public sealed class MainForm : Form
     private static readonly string AppVersion =
         Assembly.GetExecutingAssembly().GetName().Version?.ToString(3) ?? "0.0.0";
 
+    private const int BodyPadding = 8;
+    private const int SplitGap = 8;
+    private const int CalcMinWidth = 250;
+    private const int CalcMinHeight = 500;
+    private const int TapeMinWidth = 300;
+    private const int TapeMinHeight = 150;
+
     private readonly CalcTapeEngine _engine = new();
     private readonly AppSettings _settings;
 
     private Palette _palette = Palette.Light;
     private float _scale = 1f;
+
+    private Panel? _body;
+    private Control? _tapeHost;
+    private Control? _keypadHost;
+    private MenuStrip? _menu;
+    private StatusStrip? _status;
 
     private ListView _tape = new();
     private TextBox _display = new();
@@ -49,6 +62,12 @@ public sealed class MainForm : Form
             control.Dispose();
         }
 
+        _body = null;
+        _tapeHost = null;
+        _keypadHost = null;
+        _menu = null;
+        _status = null;
+
         _palette = ResolvePalette();
         _scale = _settings.Size switch
         {
@@ -57,73 +76,160 @@ public sealed class MainForm : Form
             _ => 1.15f
         };
 
-        Size windowSize = _settings.Size switch
-        {
-            UiSize.Small => new Size(820, 560),
-            UiSize.Medium => new Size(940, 640),
-            _ => new Size(1120, 760)
-        };
-
         Text = $"MyCalcTape {AppVersion}";
         BackColor = _palette.Form;
         ForeColor = _palette.Text;
-        ClientSize = windowSize;
-        MinimumSize = new Size((int)(windowSize.Width * 0.85), (int)(windowSize.Height * 0.85));
+        MaximizeBox = false;
         TopMost = _settings.AlwaysVisible;
         _memoFont = new Font("Segoe UI", 9F * _scale, FontStyle.Italic);
 
-        Controls.Add(BuildBody());
-        Controls.Add(BuildStatusBar());
-        var menu = BuildMenu();
-        Controls.Add(menu);
-        MainMenuStrip = menu;
+        _body = (Panel)BuildBody();
+        Controls.Add(_body);
+        _status = (StatusStrip)BuildStatusBar();
+        Controls.Add(_status);
+        _menu = BuildMenu();
+        Controls.Add(_menu);
+        MainMenuStrip = _menu;
 
         ResumeLayout();
+        ApplySizePreset();
+        UpdateMinimumSize();
+        LayoutBody();
         RefreshUi();
+    }
+
+    /// <summary>The Size setting picks the calculator width; its height is always 2× the width.</summary>
+    private void ApplySizePreset()
+    {
+        int calcWidth = _settings.Size switch
+        {
+            UiSize.Small => CalcMinWidth,
+            UiSize.Medium => 300,
+            _ => 350
+        };
+        int calcHeight = calcWidth * 2;
+        int chromeHeight = (_menu?.Height ?? 0) + (_status?.Height ?? 0);
+        int frame = BodyPadding * 2;
+
+        ClientSize = _settings.Tape == TapePlacement.Top
+            ? new Size(frame + calcWidth, frame + TapeMinHeight + SplitGap + calcHeight + chromeHeight)
+            : new Size(frame + TapeMinWidth + SplitGap + calcWidth, frame + calcHeight + chromeHeight);
+    }
+
+    private void UpdateMinimumSize()
+    {
+        if (!IsHandleCreated || _body is null)
+            return;
+
+        int chromeHeight = (_menu?.Height ?? 0) + (_status?.Height ?? 0);
+        int frame = BodyPadding * 2;
+        Size bodyMin = _settings.Tape == TapePlacement.Top
+            ? new Size(frame + CalcMinWidth, frame + TapeMinHeight + SplitGap + CalcMinHeight)
+            : new Size(frame + TapeMinWidth + SplitGap + CalcMinWidth, frame + CalcMinHeight);
+        Size clientMin = new(bodyMin.Width, bodyMin.Height + chromeHeight);
+
+        int borderWidth = Math.Max(0, Width - ClientSize.Width);
+        int borderHeight = Math.Max(0, Height - ClientSize.Height);
+        MinimumSize = new Size(clientMin.Width + borderWidth, clientMin.Height + borderHeight);
+
+        if (ClientSize.Width < clientMin.Width || ClientSize.Height < clientMin.Height)
+        {
+            ClientSize = new Size(
+                Math.Max(ClientSize.Width, clientMin.Width),
+                Math.Max(ClientSize.Height, clientMin.Height));
+        }
+    }
+
+    protected override void OnHandleCreated(EventArgs e)
+    {
+        base.OnHandleCreated(e);
+        UpdateMinimumSize();
+    }
+
+    protected override void WndProc(ref Message m)
+    {
+        const int WM_SYSCOMMAND = 0x0112;
+        const int SC_MAXIMIZE = 0xF030;
+
+        if (m.Msg == WM_SYSCOMMAND && (m.WParam.ToInt32() & 0xFFF0) == SC_MAXIMIZE)
+            return;
+
+        base.WndProc(ref m);
     }
 
     private Control BuildBody()
     {
         bool tapeOnTop = _settings.Tape == TapePlacement.Top;
 
-        var root = new TableLayoutPanel
+        var root = new Panel
         {
             Name = "RootLayout",
             Dock = DockStyle.Fill,
             BackColor = _palette.Surface,
-            Padding = new Padding(8),
-            ColumnCount = tapeOnTop ? 1 : 2,
-            RowCount = tapeOnTop ? 2 : 1
+            Padding = new Padding(BodyPadding)
         };
 
-        if (tapeOnTop)
-        {
-            root.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 100f));
-            root.RowStyles.Add(new RowStyle(SizeType.Percent, 52f));
-            root.RowStyles.Add(new RowStyle(SizeType.Percent, 48f));
-            root.Controls.Add(BuildTapePanel(top: true), 0, 0);
-            root.Controls.Add(BuildKeypadPanel(), 0, 1);
-        }
-        else
-        {
-            root.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 58f));
-            root.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 42f));
-            root.RowStyles.Add(new RowStyle(SizeType.Percent, 100f));
-            root.Controls.Add(BuildTapePanel(top: false), 0, 0);
-            root.Controls.Add(BuildKeypadPanel(), 1, 0);
-        }
+        _tapeHost = BuildTapePanel(top: tapeOnTop);
+        _keypadHost = BuildKeypadPanel();
+        root.Controls.Add(_tapeHost);
+        root.Controls.Add(_keypadHost);
+        root.Resize += (_, _) => LayoutBody();
 
         return root;
+    }
+
+    /// <summary>
+    /// Places the tape and the calculator. The calculator always keeps a 1:2 width:height
+    /// ratio (minimum 250×500); the tape takes the remaining space with a minimum of
+    /// 300×calcHeight when on the left, or 150 pixels tall when on top.
+    /// </summary>
+    private void LayoutBody()
+    {
+        if (_body is null || _body.IsDisposed || _tapeHost is null || _keypadHost is null)
+            return;
+
+        Rectangle area = _body.DisplayRectangle;
+        if (area.Width <= 0 || area.Height <= 0)
+            return;
+
+        if (_settings.Tape == TapePlacement.Top)
+        {
+            int fitWidth = (area.Height - TapeMinHeight - SplitGap) / 2;
+            int calcWidth = Math.Max(CalcMinWidth, Math.Min(area.Width, fitWidth));
+            int calcHeight = calcWidth * 2;
+            int tapeHeight = Math.Max(TapeMinHeight, area.Height - calcHeight - SplitGap);
+            int left = area.X + Math.Max(0, (area.Width - calcWidth) / 2);
+            int top = area.Y + Math.Max(0, (area.Height - tapeHeight - SplitGap - calcHeight) / 2);
+
+            _tapeHost.SetBounds(area.X, top, area.Width, tapeHeight);
+            _keypadHost.SetBounds(left, top + tapeHeight + SplitGap, calcWidth, calcHeight);
+            return;
+        }
+
+        int height = Math.Max(CalcMinHeight, area.Height);
+        int width = height / 2;
+        int maxWidth = area.Width - TapeMinWidth - SplitGap;
+
+        if (width > maxWidth)
+        {
+            width = Math.Max(CalcMinWidth, maxWidth);
+            height = width * 2;
+        }
+
+        int tapeWidth = Math.Max(TapeMinWidth, area.Width - width - SplitGap);
+        int calcTop = area.Y + Math.Max(0, (area.Height - height) / 2);
+
+        _tapeHost.SetBounds(area.X, calcTop, tapeWidth, height);
+        _keypadHost.SetBounds(area.X + tapeWidth + SplitGap, calcTop, width, height);
     }
 
     private Control BuildTapePanel(bool top)
     {
         var panel = new GroupBox
         {
+            Name = "TapePanel",
             Text = "Tape",
-            Dock = DockStyle.Fill,
             Padding = new Padding(8),
-            Margin = top ? new Padding(0, 0, 0, 8) : new Padding(0, 0, 8, 0),
             BackColor = _palette.Surface,
             ForeColor = _palette.Text
         };
@@ -157,7 +263,7 @@ public sealed class MainForm : Form
     {
         var panel = new TableLayoutPanel
         {
-            Dock = DockStyle.Fill,
+            Name = "KeypadPanel",
             ColumnCount = 1,
             RowCount = 2,
             Margin = new Padding(0),

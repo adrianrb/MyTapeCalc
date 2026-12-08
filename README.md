@@ -14,7 +14,9 @@ the whole calculation instead of losing it after `=`.
 - Save tape to `.txt`, copy tape to the clipboard
 - Grand Total accumulates every completed calculation
 - Settings (Edit → Settings…, `Ctrl+,`), applied and saved automatically:
-  theme (System/Light/Dark), tape position (Left/Top), always visible, UI size (Small/Medium/Large)
+  theme (System/Light/Dark), tape position (Left/Top), always visible, calculator size (Small/Medium/Large)
+- Fixed 1:2 calculator area (250×500 minimum); maximized window disabled
+- Minimum layout: calculator 250×500, tape 300×calcHeight on the left or calcWidth×150 on top
 - Version shown in the title, derived from `version.txt`
 - About: © (2026) by adrian.barbosa@gmail.com
 
@@ -43,7 +45,7 @@ Run the app: `dist/win-x64/MyCalcTape.exe`.
 
 - `tests/CalcTape.Tests` – console harness for `CalcTapeEngine` (826 assertions)
 - `tests/CalcTape.UiTests` – instantiates `MainForm`, clicks keypad buttons, checks the tape,
-  settings persistence, themes, tape placement and sizes (163 assertions)
+  settings persistence, themes, tape placement, minimum sizes and the 1:2 ratio (172 assertions)
 
 No NuGet packages, no test framework: plain exit codes (`0` = pass).
 
