@@ -33,7 +33,7 @@ imediatamente — não existe botão OK/Aplicar:
 | Configuração | Opções |
 | --- | --- |
 | Tema | Sistema (segue o Windows), Claro, Escuro |
-| Fita | Esquerda (ao lado do teclado) ou Topo |
+| Fita | Topo (padrão, acima do teclado) ou Esquerda (ao lado do teclado) |
 | Sempre visível | Mantém a janela sobre as demais |
 | Tamanho | Pequeno (calc 250×500), Médio (calc 300×600, padrão), Grande (calc 350×700) |
 | Idioma | Automático (sistema) ou uma das 10 línguas: English, Português, Español, Français, Deutsch, Italiano, 日本語, 中文, Русский, 한국어 |

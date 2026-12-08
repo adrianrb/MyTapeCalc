@@ -32,7 +32,7 @@ public sealed class AppSettings
 
     public AppTheme Theme { get; set; } = AppTheme.System;
 
-    public TapePlacement Tape { get; set; } = TapePlacement.Left;
+    public TapePlacement Tape { get; set; } = TapePlacement.Top;
 
     public bool AlwaysVisible { get; set; }
 

@@ -312,7 +312,7 @@ internal static class Program
             AppSettings missing = AppSettings.Load(path + ".missing");
             Assert("missing file uses defaults", AppTheme.System, missing.Theme);
             Assert("default language is auto", AppLanguage.Auto, missing.Language);
-            Assert("default tape is left", TapePlacement.Left, missing.Tape);
+            Assert("default tape is top", TapePlacement.Top, missing.Tape);
             Assert("default size is medium", UiSize.Medium, missing.Size);
             Assert("speech defaults to off", false, missing.SpeakResults);
 
@@ -329,8 +329,10 @@ internal static class Program
             Assert("startup creates missing ini", true, File.Exists(auto));
             string generatedText = File.ReadAllText(auto);
             Assert("generated ini stores defaults", true,
-                generatedText.Contains("Language=Auto") && generatedText.Contains("Size=Medium"));
+                generatedText.Contains("Language=Auto") && generatedText.Contains("Size=Medium") &&
+                generatedText.Contains("Tape=Top"));
             Assert("generated settings use defaults", UiSize.Medium, generated.Size);
+            Assert("generated tape default is top", TapePlacement.Top, generated.Tape);
             File.Delete(auto);
 
             File.WriteAllText(legacy, "{\n  \"Theme\": \"Dark\",\n  \"Tape\": \"Top\",\n  \"AlwaysVisible\": true,\n  \"Size\": \"Large\"\n}");

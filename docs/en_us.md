@@ -33,7 +33,7 @@ immediately — there is no OK/Apply step:
 | Setting | Options |
 | --- | --- |
 | Theme | System (follows Windows), Light, Dark |
-| Tape | Left (side by side with the keypad) or Top |
+| Tape | Top (default, above the keypad) or Left (side by side with the keypad) |
 | Always visible | Keeps the window on top of other windows |
 | Size | Small (calc 250×500), Medium (calc 300×600, default), Large (calc 350×700) |
 | Language | Auto (system) or one of 10 languages: English, Português, Español, Français, Deutsch, Italiano, 日本語, 中文, Русский, 한국어 |

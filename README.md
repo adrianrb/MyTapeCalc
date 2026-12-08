@@ -15,7 +15,7 @@ the whole calculation instead of losing it after `=`.
 - Save tape to `.txt`, copy tape to the clipboard
 - Grand Total accumulates every completed calculation
 - Settings (Edit → Settings…, `Ctrl+,`), applied and saved automatically:
-  theme (System/Light/Dark), tape position (Left/Top), always visible, calculator size
+  theme (System/Light/Dark), tape position (Top default/Left), always visible, calculator size
   (Small/Medium/Large, default Medium), language and spoken results
 - 10 UI languages (English, Portuguese, Spanish, French, German, Italian, Japanese,
   Chinese, Russian, Korean); the default follows the Windows UI language
