@@ -140,7 +140,7 @@ partial class SettingsForm
         this.SizeGroup.Controls.Add(this.Size_Small);
         this.SizeGroup.Controls.Add(this.Size_Medium);
         this.SizeGroup.Controls.Add(this.Size_Large);
-        this.SizeGroup.Location = new System.Drawing.Point(12, 184);
+        this.SizeGroup.Location = new System.Drawing.Point(12, 200);
         this.SizeGroup.Name = "SizeGroup";
         this.SizeGroup.Size = new System.Drawing.Size(336, 96);
         this.SizeGroup.TabIndex = 2;
@@ -183,7 +183,7 @@ partial class SettingsForm
         // AlwaysVisible
         // 
         this.AlwaysVisible.AutoSize = true;
-        this.AlwaysVisible.Location = new System.Drawing.Point(12, 296);
+        this.AlwaysVisible.Location = new System.Drawing.Point(12, 304);
         this.AlwaysVisible.Name = "AlwaysVisible";
         this.AlwaysVisible.Size = new System.Drawing.Size(94, 19);
         this.AlwaysVisible.TabIndex = 3;
@@ -194,7 +194,7 @@ partial class SettingsForm
         // LanguageGroup
         // 
         this.LanguageGroup.Controls.Add(this._language);
-        this.LanguageGroup.Location = new System.Drawing.Point(12, 304);
+        this.LanguageGroup.Location = new System.Drawing.Point(12, 328);
         this.LanguageGroup.Name = "LanguageGroup";
         this.LanguageGroup.Size = new System.Drawing.Size(336, 64);
         this.LanguageGroup.TabIndex = 4;
@@ -214,7 +214,7 @@ partial class SettingsForm
         // SpeakResults
         // 
         this.SpeakResults.AutoSize = true;
-        this.SpeakResults.Location = new System.Drawing.Point(14, 376);
+        this.SpeakResults.Location = new System.Drawing.Point(14, 400);
         this.SpeakResults.Name = "SpeakResults";
         this.SpeakResults.Size = new System.Drawing.Size(95, 19);
         this.SpeakResults.TabIndex = 5;
@@ -225,7 +225,7 @@ partial class SettingsForm
         // CloseSettings
         // 
         this.CloseSettings.DialogResult = System.Windows.Forms.DialogResult.OK;
-        this.CloseSettings.Location = new System.Drawing.Point(273, 408);
+        this.CloseSettings.Location = new System.Drawing.Point(273, 432);
         this.CloseSettings.Name = "CloseSettings";
         this.CloseSettings.Size = new System.Drawing.Size(75, 23);
         this.CloseSettings.TabIndex = 6;
@@ -236,7 +236,7 @@ partial class SettingsForm
         // 
         this.AcceptButton = this.CloseSettings;
         this.CancelButton = this.CloseSettings;
-        this.ClientSize = new System.Drawing.Size(360, 448);
+        this.ClientSize = new System.Drawing.Size(360, 472);
         this.Controls.Add(this.ThemeGroup);
         this.Controls.Add(this.TapeGroup);
         this.Controls.Add(this.AlwaysVisible);
