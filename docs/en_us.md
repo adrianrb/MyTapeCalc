@@ -1,7 +1,20 @@
 # MyTapeCalc — English
 
+**English** · [Português](pt_br.md)
+
 Tape calculator for Windows (C# / WinForms, .NET Framework 4.8, x64). Operations are appended to a
 running tape with two columns: expression and result.
+
+## Screenshots
+
+<table>
+  <tr>
+    <td align="center"><img src="images/main-light.png" width="230" alt="Light theme"><br><sub>Main window · Light</sub></td>
+    <td align="center"><img src="images/main-dark.png" width="230" alt="Dark theme"><br><sub>Main window · Dark</sub></td>
+    <td align="center"><img src="images/settings-light.png" width="215" alt="Settings light"><br><sub>Settings · Light</sub></td>
+    <td align="center"><img src="images/settings-dark.png" width="215" alt="Settings dark"><br><sub>Settings · Dark</sub></td>
+  </tr>
+</table>
 
 ## Usage
 

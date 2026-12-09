@@ -1,7 +1,20 @@
 # MyTapeCalc — Português (Brasil)
 
+[English](en_us.md) · **Português**
+
 Calculadora de fita para Windows (C# / WinForms, .NET Framework 4.8, x64). As operações são
 empilhadas em uma fita com duas colunas: expressão e resultado.
+
+## Capturas de tela
+
+<table>
+  <tr>
+    <td align="center"><img src="images/main-light.png" width="230" alt="Tema claro"><br><sub>Janela principal · Claro</sub></td>
+    <td align="center"><img src="images/main-dark.png" width="230" alt="Tema escuro"><br><sub>Janela principal · Escuro</sub></td>
+    <td align="center"><img src="images/settings-light.png" width="215" alt="Configurações claras"><br><sub>Configurações · Claro</sub></td>
+    <td align="center"><img src="images/settings-dark.png" width="215" alt="Configurações escuras"><br><sub>Configurações · Escuro</sub></td>
+  </tr>
+</table>
 
 ## Uso
 
