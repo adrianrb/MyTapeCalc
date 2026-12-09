@@ -49,7 +49,7 @@ public sealed class CalcTapeEngine
         : _accumulator == 0m ? "0" : Format(_accumulator);
 
     /// <summary>Expression of the step in progress, e.g. "12 + 8".</summary>
-    public string Expression => string.Join(' ', _expression);
+    public string Expression => string.Join(" ", _expression);
 
     /// <summary>Expression text for the current entry (group text for "(...)" operands).</summary>
     private string EntryExpressionText => _entryExpression ?? _entry;
@@ -82,7 +82,7 @@ public sealed class CalcTapeEngine
             StartNewCalculation();
 
         ResetAfterResultIfNeeded();
-        if (_entry.Contains('.'))
+        if (_entry.IndexOf('.') >= 0)
             return;
 
         _entry = _entry is "" ? "0." : _entry + ".";
@@ -95,7 +95,7 @@ public sealed class CalcTapeEngine
 
         if (_entry.Length > 0)
         {
-            _entry = _entry[..^1];
+            _entry = _entry.Substring(0, _entry.Length - 1);
             return;
         }
 
@@ -103,7 +103,7 @@ public sealed class CalcTapeEngine
         if (_pending is null)
             return;
 
-        string previous = string.Join(' ', _expression);
+        string previous = string.Join(" ", _expression);
         _pending = null;
         _lastOperation = null;
         _lastOperand = string.Empty;
@@ -115,7 +115,7 @@ public sealed class CalcTapeEngine
         if (_lines.Count > 0 && _lines[^1].Kind == TapeLineKind.Calculation &&
             _lines[^1].Expression == previous)
         {
-            _lines[^1] = _lines[^1] with { Expression = string.Join(' ', _expression) };
+            _lines[^1] = _lines[^1] with { Expression = string.Join(" ", _expression) };
         }
     }
 
@@ -147,9 +147,9 @@ public sealed class CalcTapeEngine
     {
         if (_entry.Length > 0)
         {
-            if (_entry.StartsWith('-'))
+            if (_entry.StartsWith("-"))
             {
-                _entry = _entry[1..];
+                _entry = _entry.Substring(1);
                 if (_entryExpression is not null)
                     _entryExpression = _entryExpression.TrimStart('-');
             }
@@ -216,12 +216,12 @@ public sealed class CalcTapeEngine
         {
             decimal value = Parse(_entry);
             result = _pending is null ? value : Apply(_accumulator, _pending.Value, value);
-            innerText = string.Join(' ', _expression.Append(EntryExpressionText));
+            innerText = string.Join(" ", _expression.Append(EntryExpressionText));
         }
         else
         {
             result = _accumulator;
-            innerText = string.Join(' ', _expression);
+            innerText = string.Join(" ", _expression);
         }
 
         GroupFrame frame = _groups[^1];
@@ -255,7 +255,7 @@ public sealed class CalcTapeEngine
             _entryExpression = null;
             _entryFromGroup = false;
             _expression.Add(operation.Symbol());
-            AddLine(string.Join(' ', _expression), _accumulator, TapeLineKind.Calculation);
+            AddLine(string.Join(" ", _expression), _accumulator, TapeLineKind.Calculation);
             return;
         }
 
@@ -265,7 +265,7 @@ public sealed class CalcTapeEngine
             if (_pending is null)
                 return;
 
-            string previous = string.Join(' ', _expression);
+            string previous = string.Join(" ", _expression);
             _pending = operation;
             _lastOperation = operation;
             if (_expression.Count > 0 && IsOperatorToken(_expression[^1]))
@@ -277,7 +277,7 @@ public sealed class CalcTapeEngine
             if (_lines.Count > 0 && _lines[^1].Kind == TapeLineKind.Calculation &&
                 _lines[^1].Expression == previous)
             {
-                _lines[^1] = _lines[^1] with { Expression = string.Join(' ', _expression) };
+                _lines[^1] = _lines[^1] with { Expression = string.Join(" ", _expression) };
             }
 
             return;
@@ -294,7 +294,7 @@ public sealed class CalcTapeEngine
         _entryExpression = null;
         _entryFromGroup = false;
         _expression.Add(operation.Symbol());
-        AddLine(string.Join(' ', _expression), _accumulator, TapeLineKind.Calculation);
+        AddLine(string.Join(" ", _expression), _accumulator, TapeLineKind.Calculation);
     }
 
     public void PressEquals()
@@ -357,7 +357,7 @@ public sealed class CalcTapeEngine
             _expression.Add(operandText);
         }
 
-        AddLine(string.Join(' ', _expression), _accumulator, TapeLineKind.Calculation);
+        AddLine(string.Join(" ", _expression), _accumulator, TapeLineKind.Calculation);
         _grandTotal += _accumulator;
         _pending = null;
         _entry = string.Empty;
@@ -401,7 +401,8 @@ public sealed class CalcTapeEngine
 
     public void AddMemo(string text)
     {
-        ArgumentException.ThrowIfNullOrWhiteSpace(text);
+        if (string.IsNullOrWhiteSpace(text))
+            throw new ArgumentException("Memo text is required.", nameof(text));
         AddLine(text.Trim(), null, TapeLineKind.Memo);
     }
 

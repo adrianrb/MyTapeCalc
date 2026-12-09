@@ -1,6 +1,6 @@
 # MyTapeCalc
 
-A CalcTape-style **tape calculator** for Windows, written in C# / WinForms (.NET 8, x64).
+A CalcTape-style **tape calculator** for Windows, written in C# / WinForms (.NET Framework 4.8, x64).
 Every operation is appended to a scrollable tape, so you can review, save, and copy
 the whole calculation instead of losing it after `=`.
 
@@ -16,7 +16,8 @@ the whole calculation instead of losing it after `=`.
 - Grand Total accumulates every completed calculation
 - Settings (Edit → Settings…, `Ctrl+,`), applied and saved automatically:
   theme (System/Light/Dark), tape position (Top default/Left), always visible, calculator size
-  (Small/Medium/Large, default Medium), language and spoken results
+  (Small/Medium/Large, default Medium), language and spoken results; the settings dialog
+  follows the selected theme
 - 10 UI languages (English, Portuguese, Spanish, French, German, Italian, Japanese,
   Chinese, Russian, Korean); the default follows the Windows UI language
 - Optional text-to-speech of results using the Windows SAPI voice of the selected language
@@ -30,7 +31,7 @@ the whole calculation instead of losing it after `=`.
 
 ## Build
 
-Requires the .NET 8 SDK (or newer) and Windows.
+Requires Windows and a .NET SDK (8 or newer) with the .NET Framework 4.8 reference assemblies.
 
 ```bash
 bash build.sh     # WSL or Git Bash: build + tests + publish
@@ -40,21 +41,19 @@ bash build.sh     # WSL or Git Bash: build + tests + publish
 build.cmd         :: Windows cmd: build + tests + publish
 ```
 
-Both scripts build, run the core and UI test suites, publish a **self-contained single
-file** to `dist/win-x64/MyTapeCalc.exe` (no DLLs, no .NET runtime required on the target),
-and only then bump the patch number in `version.txt`.
-
-For a fixed release build (keeps `version.txt` unchanged): `bash build.sh --no-bump`
-(or `build.cmd --no-bump`).
+Both scripts build, run the core and UI test suites, publish a **single self-contained
+executable** to `dist/win-x64/MyTapeCalc.exe` (the engine is compiled into the app; no
+DLLs, and the .NET Framework 4.8 runtime ships with Windows 10/11), and only then bump the
+patch number in `version.txt`.
 
 Run the app: `dist/win-x64/MyTapeCalc.exe`.
 
 ## Tests
 
-- `tests/CalcTape.Tests` – console harness for `CalcTapeEngine` (838 assertions)
-- `tests/CalcTape.UiTests` – instantiates `MainForm`, clicks keypad buttons, checks the tape,
+- `CalcTape.Tests` – console harness for `CalcTapeEngine` (838 assertions)
+- `CalcTape.UiTests` – instantiates `MainForm`, clicks keypad buttons, checks the tape,
   settings (INI), languages, icon, themes, tape placement, minimum sizes and the 1:2 ratio
-  (212 assertions)
+  (228 assertions)
 
 No NuGet packages, no test framework: plain exit codes (`0` = pass).
 
@@ -67,6 +66,5 @@ No NuGet packages, no test framework: plain exit codes (`0` = pass).
 
 `version.txt` holds `X.Y.Z`. It started at `0.0.1` and reached `1.0.0`, the first stable
 release. Regular builds increment the patch (`Z`) after every build that passes tests and
-publish; `--no-bump` publishes a release without changing the version. The value is
-compiled into the assembly version, so the title bar always matches the last successful
-build.
+publish. The value is compiled into the assembly version, so the title bar always matches
+the last successful build.

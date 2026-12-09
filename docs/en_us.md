@@ -1,6 +1,6 @@
 # MyTapeCalc — English
 
-Tape calculator for Windows (C# / WinForms, .NET 8, x64). Operations are appended to a
+Tape calculator for Windows (C# / WinForms, .NET Framework 4.8, x64). Operations are appended to a
 running tape with two columns: expression and result.
 
 ## Usage
@@ -43,9 +43,9 @@ Settings are stored as `MyTapeCalc.ini` **next to the executable**, so the app s
 portable, and reloaded on the next start. If the file does not exist, it is created on
 startup with the default options. Older builds stored settings in `%APPDATA%\MyTapeCalc`;
 those values (INI or JSON) are imported automatically the first time. The
-window and all colors update as soon as an option changes. With **Language = Auto** the
-interface follows the Windows UI language and falls back to English when it is not one of
-the 10 supported languages.
+window, the settings dialog and all colors update as soon as an option changes. With
+**Language = Auto** the interface follows the Windows UI language and falls back to English
+when it is not one of the 10 supported languages.
 
 ## Window layout
 
@@ -78,10 +78,13 @@ the 10 supported languages.
 
 | Path | Purpose |
 | --- | --- |
-| `src/CalcTape.Core` | `CalcTapeEngine` (state machine + group stack) + `TapeLine` records. No UI/business coupling. Uses invariant culture. |
-| `src/CalcTape.App` | WinForms UI (`MainForm`, `SettingsForm`, `AppSettings`, `Localization`, `Speech`, `AppIcon`; code-only, no designer files). All input funnels through one `Execute(string tag)` method. |
-| `tests/CalcTape.Tests` | Console assertions against the engine. |
-| `tests/CalcTape.UiTests` | Builds `MainForm` off-screen, clicks keypad buttons by `Name` (`Key_<tag>`), asserts tape/display, settings (INI), languages, icon and layout. |
+| `MyTapeCalc/` | Single WinForms project (WinExe). `MainForm`/`SettingsForm` are split into code + `.Designer.cs` (classic designer files); dynamic behavior (theme, language, size, tape placement) is applied after `InitializeComponent`. All input funnels through one `Execute(string tag)` method. |
+| `MyTapeCalc/Engine/` | `CalcTapeEngine` (state machine + group stack) + `TapeLine` records and `net48` shims. Plain C#, no UI types; uses invariant culture. |
+| `CalcTape.Tests/` | Console assertions against the engine. |
+| `CalcTape.UiTests/` | Builds `MainForm` off-screen, clicks keypad buttons by `Name` (`Key_<tag>`), asserts tape/display, settings (INI), languages, icon and layout. |
+
+The solution uses the standard Visual Studio layout (projects directly beside
+`MyTapeCalc.sln`) and opens in Visual Studio 2026.
 
 ## Build and test
 
@@ -94,30 +97,28 @@ build.cmd
 ```
 
 Steps: `dotnet build MyTapeCalc.sln -c Release` → core tests → UI tests →
-`dotnet publish src/CalcTape.App -r win-x64 --self-contained true -p:PublishSingleFile=true`
-→ bump patch in `version.txt`.
+`dotnet publish MyTapeCalc/MyTapeCalc.csproj -c Release -o dist/win-x64` → bump patch in
+`version.txt`.
 
-Use `bash build.sh --no-bump` (or `build.cmd --no-bump`) to publish the current version
-without incrementing it, e.g. for the `1.0.0` release.
-
-The publish is **self-contained and single-file**: `dist/win-x64/` contains only
-`MyTapeCalc.exe` (no DLLs), so the target machine needs no .NET runtime. The executable is
-a native x64 app (`PE32+ x86-64`); building still requires the .NET 8 SDK.
+The output targets **.NET Framework 4.8** (x64) and is a **single self-contained file**:
+`dist/win-x64/` contains only `MyTapeCalc.exe`. The engine is compiled directly into the
+executable (no separate assembly, no DLLs). The .NET Framework 4.8 runtime is part of
+Windows 10/11, so nothing has to be installed on the target machine; building requires
+Windows plus a .NET SDK (8 or newer) with the .NET Framework 4.8 reference assemblies.
 
 ## Versioning
 
 `version.txt` = `X.Y.Z`; development started at `0.0.1` and `1.0.0` is the first stable
-release. Regular builds increment `Z` after each fully successful build; `--no-bump`
-publishes a release without touching the file. `Directory.Build.props` injects the value
-as `Version`/`AssemblyVersion`/`FileVersion`, so the window title shows the last successful
-build.
+release. Regular builds increment `Z` after each fully successful build.
+`Directory.Build.props` injects the value as `Version`/`AssemblyVersion`/`FileVersion`, so
+the window title shows the last successful build.
 
 ## Known limitations
 
 - No operator precedence: evaluation stays left to right — use parentheses to group.
 - No memory keys (M+, MR, ...) yet.
 - Tape resets when the app closes; use File → Save tape to keep it.
-- Windows only (WinForms + x64 apphost).
+- Windows only (WinForms, x64).
 - Spoken results need a SAPI voice for the language installed on Windows; when absent, speech is silently skipped.
 - Settings are portable (`MyTapeCalc.ini` beside the executable); that folder must be writable.
 

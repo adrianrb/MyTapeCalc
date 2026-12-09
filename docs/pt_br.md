@@ -1,6 +1,6 @@
 # MyTapeCalc — Português (Brasil)
 
-Calculadora de fita para Windows (C# / WinForms, .NET 8, x64). As operações são
+Calculadora de fita para Windows (C# / WinForms, .NET Framework 4.8, x64). As operações são
 empilhadas em uma fita com duas colunas: expressão e resultado.
 
 ## Uso
@@ -42,8 +42,8 @@ imediatamente — não existe botão OK/Aplicar:
 As configurações ficam em `MyTapeCalc.ini` **na mesma pasta do executável** (modo portátil)
 e são recarregadas na próxima abertura. Se o arquivo não existir, ele é criado na
 inicialização com as opções padrão. Versões antigas gravavam em `%APPDATA%\MyTapeCalc`;
-esses valores (INI ou JSON) são importados automaticamente na primeira vez. A janela e
-todas as cores mudam no momento em que a opção é alterada. Com
+esses valores (INI ou JSON) são importados automaticamente na primeira vez. A janela, a
+tela de configurações e todas as cores mudam no momento em que a opção é alterada. Com
 **Idioma = Automático** a interface segue o idioma do Windows e usa inglês quando ele não é
 uma das 10 línguas suportadas.
 
@@ -83,10 +83,13 @@ uma das 10 línguas suportadas.
 
 | Caminho | Função |
 | --- | --- |
-| `src/CalcTape.Core` | `CalcTapeEngine` (máquina de estados + pilha de grupos) + registros `TapeLine`. Sem dependência de UI. Usa cultura invariante. |
-| `src/CalcTape.App` | UI WinForms (`MainForm`, `SettingsForm`, `AppSettings`, `Localization`, `Speech`, `AppIcon`; somente código, sem arquivos designer). Toda entrada passa por um único método `Execute(string tag)`. |
-| `tests/CalcTape.Tests` | Asserções de console para o motor. |
-| `tests/CalcTape.UiTests` | Cria `MainForm` fora da tela, clica nos botões por `Name` (`Key_<tag>`) e valida fita/visor, configurações (INI), idiomas, ícone e layout. |
+| `MyTapeCalc/` | Projeto WinForms único (WinExe). `MainForm`/`SettingsForm` são divididos em código + `.Designer.cs` (arquivos designer clássicos); o comportamento dinâmico (tema, idioma, tamanho, posição da fita) é aplicado após `InitializeComponent`. Toda entrada passa por um único método `Execute(string tag)`. |
+| `MyTapeCalc/Engine/` | `CalcTapeEngine` (máquina de estados + pilha de grupos) + registros `TapeLine` e shims para `net48`. C# puro, sem tipos de UI; usa cultura invariante. |
+| `CalcTape.Tests/` | Asserções de console para o motor. |
+| `CalcTape.UiTests/` | Cria `MainForm` fora da tela, clica nos botões por `Name` (`Key_<tag>`) e valida fita/visor, configurações (INI), idiomas, ícone e layout. |
+
+A solution usa o layout padrão do Visual Studio (projetos ao lado de `MyTapeCalc.sln`) e
+abre no Visual Studio 2026.
 
 ## Build e testes
 
@@ -99,15 +102,14 @@ build.cmd
 ```
 
 Passos: `dotnet build MyTapeCalc.sln -c Release` → testes do núcleo → testes de UI →
-`dotnet publish src/CalcTape.App -r win-x64 --self-contained true -p:PublishSingleFile=true`
-→ incremento do patch em `version.txt`.
+`dotnet publish MyTapeCalc/MyTapeCalc.csproj -c Release -o dist/win-x64` → incremento do
+patch em `version.txt`.
 
-Use `bash build.sh --no-bump` (ou `build.cmd --no-bump`) para publicar a versão atual sem
-incrementá-la, por exemplo para a versão `1.0.0`.
-
-A publicação é **autocontida e em arquivo único**: `dist/win-x64/` contém apenas
-`MyTapeCalc.exe` (sem DLLs), então a máquina de destino não precisa do .NET Runtime. O
-executável é nativo x64 (`PE32+ x86-64`); o build ainda exige o .NET 8 SDK.
+A saída usa **.NET Framework 4.8** (x64) e é um **único arquivo autocontido**:
+`dist/win-x64/` contém apenas `MyTapeCalc.exe`. O motor é compilado diretamente no
+executável (sem assembly separado e sem DLLs). O runtime .NET Framework 4.8 faz parte do
+Windows 10/11, então nada precisa ser instalado na máquina de destino; o build exige
+Windows e um .NET SDK (8 ou mais novo) com os assemblies de referência do .NET Framework 4.8.
 
 ## Versionamento
 
@@ -121,7 +123,7 @@ build com sucesso.
 - Sem precedência de operadores: a avaliação continua da esquerda para a direita — use parênteses para agrupar.
 - Sem teclas de memória (M+, MR, ...).
 - A fita é perdida ao fechar o app; use Arquivo → Salvar fita.
-- Somente Windows (WinForms + apphost x64).
+- Somente Windows (WinForms, x64).
 - A fala precisa de uma voz SAPI do idioma instalada no Windows; sem ela, é ignorada silenciosamente.
 - Configurações portáteis (`MyTapeCalc.ini` na pasta do executável); essa pasta precisa ter permissão de escrita.
 

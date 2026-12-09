@@ -130,16 +130,16 @@ public sealed class AppSettings
         foreach (string raw in lines)
         {
             string line = raw.Trim();
-            if (line.Length == 0 || line.StartsWith(';') || line.StartsWith('#'))
+            if (line.Length == 0 || line.StartsWith(";") || line.StartsWith("#"))
                 continue;
-            if (line.StartsWith('[') && line.EndsWith(']'))
+            if (line.StartsWith("[") && line.EndsWith("]"))
                 continue;
 
             int equals = line.IndexOf('=');
             if (equals <= 0)
                 continue;
 
-            values[line[..equals].Trim()] = line[(equals + 1)..].Trim();
+            values[line.Substring(0, equals).Trim()] = line.Substring(equals + 1).Trim();
         }
 
         if (TryEnum(values, "Language", out AppLanguage language))
@@ -164,7 +164,7 @@ public sealed class AppSettings
         result = default;
         return values.TryGetValue(key, out string? raw) &&
                Enum.TryParse(raw, ignoreCase: true, out result) &&
-               Enum.IsDefined(result);
+               Enum.IsDefined(typeof(TEnum), result);
     }
 
     private static bool TryBool(Dictionary<string, string> values, string key, out bool result)
@@ -201,28 +201,28 @@ public sealed class AppSettings
 
             if (TryString(json, "Language", out string? language) &&
                 Enum.TryParse(language, ignoreCase: true, out AppLanguage parsedLanguage) &&
-                Enum.IsDefined(parsedLanguage))
+                Enum.IsDefined(typeof(AppLanguage), parsedLanguage))
             {
                 settings.Language = parsedLanguage;
             }
 
             if (TryString(json, "Theme", out string? theme) &&
                 Enum.TryParse(theme, ignoreCase: true, out AppTheme parsedTheme) &&
-                Enum.IsDefined(parsedTheme))
+                Enum.IsDefined(typeof(AppTheme), parsedTheme))
             {
                 settings.Theme = parsedTheme;
             }
 
             if (TryString(json, "Tape", out string? tape) &&
                 Enum.TryParse(tape, ignoreCase: true, out TapePlacement parsedTape) &&
-                Enum.IsDefined(parsedTape))
+                Enum.IsDefined(typeof(TapePlacement), parsedTape))
             {
                 settings.Tape = parsedTape;
             }
 
             if (TryString(json, "Size", out string? size) &&
                 Enum.TryParse(size, ignoreCase: true, out UiSize parsedSize) &&
-                Enum.IsDefined(parsedSize))
+                Enum.IsDefined(typeof(UiSize), parsedSize))
             {
                 settings.Size = parsedSize;
             }
@@ -257,7 +257,7 @@ public sealed class AppSettings
                 if (end < 0)
                     return false;
 
-                value = json[(start + 1)..end];
+                value = json.Substring(start + 1, end - start - 1);
                 return true;
             }
 
@@ -265,7 +265,7 @@ public sealed class AppSettings
             while (stop < json.Length && json[stop] != ',' && json[stop] != '}' && json[stop] != '\n' && json[stop] != '\r')
                 stop++;
 
-            value = json[start..stop].Trim().Trim('"');
+            value = json.Substring(start, stop - start).Trim().Trim('"');
             return value.Length > 0;
         }
     }

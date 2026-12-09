@@ -5,7 +5,7 @@ namespace CalcTape.App;
 /// <summary>Loads the application icon (generated from res/icon192x192.png).</summary>
 internal static class AppIcon
 {
-    private const string ResourceName = "CalcTape.App.app.ico";
+    private const string ResourceName = "MyTapeCalc.app.ico";
 
     public static Icon Create()
     {

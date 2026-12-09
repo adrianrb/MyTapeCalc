@@ -31,6 +31,7 @@ internal static class Program
         ParenthesesAutoClose(form);
         SettingsPersistence();
         SettingsDialog();
+        SettingsDialogThemes();
         DarkThemeApplied();
         TapeOnTopApplied();
         LightThemeApplied();
@@ -318,8 +319,8 @@ internal static class Program
 
             Assert("default ini sits beside the executable", true,
                 string.Equals(
-                    Path.TrimEndingDirectorySeparator(Path.GetDirectoryName(AppSettings.DefaultPath) ?? string.Empty),
-                    Path.TrimEndingDirectorySeparator(AppContext.BaseDirectory),
+                    TrimEndSeparator(Path.GetDirectoryName(AppSettings.DefaultPath) ?? string.Empty),
+                    TrimEndSeparator(AppContext.BaseDirectory),
                     StringComparison.OrdinalIgnoreCase));
             Assert("default ini file name", "MyTapeCalc.ini", Path.GetFileName(AppSettings.DefaultPath));
 
@@ -420,6 +421,37 @@ internal static class Program
         }
     }
 
+    private static void SettingsDialogThemes()
+    {
+        string path = Path.Combine(Path.GetTempPath(), "mytapecalc-theme-" + Guid.NewGuid().ToString("N") + ".ini");
+
+        try
+        {
+            var lightSettings = new AppSettings { Language = AppLanguage.English, Theme = AppTheme.Light };
+            using (var dialog = new SettingsForm(lightSettings, () => { }, path))
+            {
+                Assert("settings light form", true, dialog.BackColor.GetBrightness() > 0.9f);
+                Assert("settings light group", true, Group(dialog, "ThemeGroup").BackColor.GetBrightness() > 0.9f);
+            }
+
+            var darkSettings = new AppSettings { Language = AppLanguage.English, Theme = AppTheme.Dark };
+            using (var dialog = new SettingsForm(darkSettings, () => { }, path))
+            {
+                Assert("settings dark form", true, dialog.BackColor.GetBrightness() < 0.35f);
+                Assert("settings dark group", true, Group(dialog, "ThemeGroup").BackColor.GetBrightness() < 0.35f);
+                Assert("settings dark button", true, Find<Button>(dialog, "CloseSettings")!.BackColor.GetBrightness() < 0.35f);
+
+                Radio(dialog, "Theme_Light").Checked = true;
+                Assert("settings follows live theme change", true, dialog.BackColor.GetBrightness() > 0.9f);
+                Assert("settings live group follows", true, Group(dialog, "ThemeGroup").BackColor.GetBrightness() > 0.9f);
+            }
+        }
+        finally
+        {
+            File.Delete(path);
+        }
+    }
+
     private static void DarkThemeApplied()
     {
         var settings = new AppSettings
@@ -503,7 +535,7 @@ internal static class Program
 
         MenuStrip menu = form.MainMenuStrip ?? throw new InvalidOperationException("MainMenuStrip not found");
         ToolStripMenuItem? settings = FindMenuItem(menu.Items, "MenuSettings");
-        Assert("spanish settings menu", true, settings?.Text?.Contains("Configuraci", StringComparison.Ordinal) == true);
+        Assert("spanish settings menu", true, settings?.Text?.IndexOf("Configuraci", StringComparison.Ordinal) >= 0);
     }
 
     private static void FormIcon(MainForm form)
@@ -590,6 +622,9 @@ internal static class Program
     private static RadioButton Radio(Control root, string name)
         => Find<RadioButton>(root, name) ?? throw new InvalidOperationException($"{name} not found");
 
+    private static GroupBox Group(Control root, string name)
+        => Find<GroupBox>(root, name) ?? throw new InvalidOperationException($"{name} not found");
+
     private static void AssertNoDuplicateOperators(MainForm form)
     {
         foreach (ListViewItem item in List(form).Items)
@@ -666,6 +701,9 @@ internal static class Program
 
         return null;
     }
+
+    private static string TrimEndSeparator(string path)
+        => path.TrimEnd(Path.DirectorySeparatorChar, Path.AltDirectorySeparatorChar);
 
     private static void Assert(string name, object? expected, object? actual)
     {

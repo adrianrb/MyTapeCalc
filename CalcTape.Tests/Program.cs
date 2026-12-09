@@ -353,7 +353,7 @@ internal static class Program
         Equal($"{name}: no duplicate operators", false,
             expression.Contains("++") || expression.Contains("--") || expression.Contains("**") || expression.Contains("//"));
 
-        string[] tokens = expression.Split(' ', StringSplitOptions.RemoveEmptyEntries);
+        string[] tokens = expression.Split(new[] { ' ' }, StringSplitOptions.RemoveEmptyEntries);
         Equal($"{name}: tokens present", true, tokens.Length > 0);
 
         for (int i = 0; i < tokens.Length; i++)

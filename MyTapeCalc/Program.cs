@@ -5,7 +5,10 @@ internal static class Program
     [STAThread]
     private static void Main(string[] args)
     {
-        ApplicationConfiguration.Initialize();
+        // Classic WinForms bootstrap (.NET Framework). High DPI is configured
+        // through app.manifest, matching the old ApplicationHighDpiMode setting.
+        Application.EnableVisualStyles();
+        Application.SetCompatibleTextRenderingDefault(false);
 
         var form = new MainForm();
         if (args.Contains("--smoke"))

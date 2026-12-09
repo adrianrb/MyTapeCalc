@@ -1,17 +1,13 @@
 #!/usr/bin/env bash
-# Build + test + publish (win-x64), then bump the patch version.
+# Build + test + publish (.NET Framework 4.8, x64), then bump the patch version.
 # Works from WSL (uses the Windows dotnet.exe) and from Git Bash on Windows.
-# Pass --no-bump to publish the current version as a fixed release.
 set -euo pipefail
 cd "$(dirname "${BASH_SOURCE[0]}")"
 
-no_bump=false
-for arg in "$@"; do
-  case "$arg" in
-    --no-bump) no_bump=true ;;
-    *) echo "unknown option: $arg" >&2; exit 1 ;;
-  esac
-done
+if [[ $# -gt 0 ]]; then
+  echo "unknown option: $1" >&2
+  exit 1
+fi
 
 if command -v dotnet >/dev/null 2>&1; then
   dotnet_cmd="dotnet"
@@ -20,31 +16,21 @@ else
 fi
 
 version="$(tr -d '[:space:]' < version.txt)"
-echo "== Build MyTapeCalc $version (win-x64) =="
+echo "== Build MyTapeCalc $version (net48, x64) =="
 
 "$dotnet_cmd" build MyTapeCalc.sln -c Release --nologo
 echo "== Core tests =="
-"$dotnet_cmd" run --project tests/CalcTape.Tests -c Release --no-build
+"$dotnet_cmd" run --project CalcTape.Tests -c Release --no-build
 echo "== UI tests =="
-ui_exe="tests/CalcTape.UiTests/bin/x64/Release/net8.0-windows/win-x64/CalcTape.UiTests.exe"
-if [[ ! -f "$ui_exe" ]]; then
-  ui_exe="tests/CalcTape.UiTests/bin/Release/net8.0-windows/win-x64/CalcTape.UiTests.exe"
-fi
+ui_exe="CalcTape.UiTests/bin/Release/net48/CalcTape.UiTests.exe"
 ./"$ui_exe"
 
-echo "== Publish win-x64 (self-contained, single file) =="
+echo "== Publish net48 (x64) =="
 rm -rf dist/win-x64
-"$dotnet_cmd" publish src/CalcTape.App -c Release -r win-x64 --self-contained true \
-  -p:PublishSingleFile=true -p:IncludeNativeLibrariesForSelfExtract=true \
-  -p:EnableCompressionInSingleFile=true -p:DebugType=None -p:DebugSymbols=false \
-  -o dist/win-x64 --nologo
+"$dotnet_cmd" publish MyTapeCalc/MyTapeCalc.csproj -c Release -o dist/win-x64 \
+  -p:DebugType=None -p:DebugSymbols=false --nologo
 
 # version.txt bumps only after a fully successful build + tests + publish.
-if $no_bump; then
-  echo "Build OK: $version published to dist/win-x64 (release build, version unchanged)"
-  exit 0
-fi
-
 IFS=. read -r major minor patch <<< "$version"
 if [[ -z "${patch:-}" ]]; then
   echo "version.txt must be X.Y.Z, found '$version'" >&2
